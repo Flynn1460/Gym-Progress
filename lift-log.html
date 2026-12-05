@@ -89,7 +89,7 @@ svg text.ax{fill:var(--mute);font-size:11px}.gl{stroke:#ffffff10}
 @media(max-width:900px){#up.on{grid-template-columns:1fr}}
 #list button.rc:not(.on){background:#58e0b01c}#list button.rc:not(.on):hover{background:#58e0b033}#list .rc:not(.on) b{color:var(--mint)}
 </style></head><body>
-<header><div class="brand">Lift log</div><nav id="nav"><i class="pill"></i><button data-v="dash" class="on">Dashboard</button><button data-v="prog">Progress</button><button data-v="up">Upload</button></nav><div></div></header>
+<header><div class="brand">Lift log</div><nav id="nav"><i class="pill"></i><button data-v="dash" class="on">Dashboard</button><button data-v="prog">Progress</button><button data-v="up">Upload</button></nav><div style="justify-self:end"><button id="lock" class="btn alt" type="button">Forget this device</button></div></header>
 <main id="dash" class="view on"><div id="grid"></div></main>
 <main id="prog" class="view"><aside id="list"></aside><section class="stage">
 <div class="head"><div><h2 id="exname">Progress</h2><p id="meta">Choose an exercise from the list.</p></div><div id="stats"></div></div>
@@ -210,9 +210,10 @@ $('#go').onclick=()=>{
  out.innerHTML=`At about <b>${(f.m*30.44).toFixed(1)} ${u} a month</b> you would reach ${g} ${u} around <b>${dstr(t1)}</b>${mo>1.5?` (roughly ${Math.round(mo)} months from now)`:''}.`;
 };
 $('#goal').onkeydown=e=>{if(e.key=='Enter')$('#go').click()};
+$('#lock').onclick=async()=>{try{await API('/api/logout',{});location.replace('/login')}catch(e){if(e.message!=='Sign-in required')alert(e.message)}};
 // ---------- Upload ----------
 const TYPES=['Push','Pull','Legs','Mixed'],key=s=>s.toLowerCase().replace(/\s+/g,' ').trim(),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const API=(p,b)=>fetch(p,b&&{method:'POST',headers:{'X-Requested-With':'lift-log'},body:JSON.stringify(b)}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.error||r.statusText);return j});
+const API=(p,b)=>fetch(p,b&&{method:'POST',headers:{'X-Requested-With':'lift-log','Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>{const j=await r.json();if(r.status===401){location.replace('/login');throw Error('Sign-in required')}if(!r.ok)throw Error(j.error||r.statusText);return j});
 let plan=[],ov={};
 const rg=a=>a.length==1?dstr(a[0]):`${dstr(a[0])} to ${dstr(a.at(-1))} (${a.length} days)`;
 // Push/Pull/Legs from keywords in the exercise names: top category wins if it has 2x the runner-up's hits, else Mixed

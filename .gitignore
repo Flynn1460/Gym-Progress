@@ -1,3 +1,9 @@
 node_modules/
 dist/
 .netlify/
+Access_Log.xlsx
+trusted-devices.json*
+.env
+*.key
+*.pem
+*.mmdb

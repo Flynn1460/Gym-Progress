@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Lift log · Sign in</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0d1020;--panel:#1e2342;--ink:#f3f4fb;--mute:#a5abc9;--coral:#ff7a6b;--amber:#ffc65c;--sky:#6db6ff}
+    *{box-sizing:border-box}
+    body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;background:radial-gradient(900px 520px at 75% -8%,#2b2f66,transparent 62%),var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+    main{width:min(100%,420px);padding:32px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(160deg,var(--panel),#151930);box-shadow:0 24px 80px #0005}
+    h1{margin:0 0 8px;font-size:28px;letter-spacing:-.03em}
+    p{margin:0 0 24px;color:var(--mute)}
+    label{display:block;margin-bottom:8px;font-size:14px;font-weight:600}
+    input{width:100%;padding:13px 15px;border:1px solid #ffffff30;border-radius:13px;background:#ffffff0d;color:var(--ink);font:inherit}
+    input:focus-visible,button:focus-visible{outline:2px solid var(--sky);outline-offset:3px}
+    .remember{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--mute);font-size:14px}
+    .remember input{width:17px;height:17px;accent-color:var(--sky)}
+    button{width:100%;padding:13px;border:0;border-radius:13px;background:var(--amber);color:#1b1630;font:inherit;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.6;cursor:wait}
+    #message{min-height:24px;margin:14px 0 0;color:var(--coral);font-size:14px}
+    .privacy{margin:18px 0 0;font-size:12px}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Lift log</h1>
+    <p>Enter your password to open your workout dashboard.</p>
+    <form id="login">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" inputmode="numeric" autocomplete="current-password" required autofocus>
+      <label class="remember"><input id="remember" type="checkbox" checked> Remember this device</label>
+      <button id="submit" type="submit">Unlock</button>
+      <div id="message" role="status" aria-live="polite"></div>
+    </form>
+    <p class="privacy">Access attempts are recorded on this server, including IP address and browser details.</p>
+  </main>
+  <script>
+    const form=document.querySelector('#login');
+    const button=document.querySelector('#submit');
+    const message=document.querySelector('#message');
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      button.disabled=true;
+      message.textContent='';
+      try{
+        const response=await fetch('/api/login',{
+          method:'POST',
+          headers:{'Content-Type':'application/json','X-Requested-With':'lift-log'},
+          body:JSON.stringify({password:document.querySelector('#password').value,remember:document.querySelector('#remember').checked})
+        });
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||'Sign-in failed.');
+        location.replace('/');
+      }catch(error){
+        message.textContent=error.message;
+        document.querySelector('#password').select();
+        button.disabled=false;
+      }
+    });
+  </script>
+</body>
+</html>
