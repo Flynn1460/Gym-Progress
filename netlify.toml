@@ -1,0 +1,11 @@
+[build]
+  # No framework or bundler: the site is a single static page (lift-log.html).
+  # Copy it into a dedicated publish folder as index.html so the workbook,
+  # backups and server code in the repo root are not published.
+  command = "mkdir -p dist && cp lift-log.html dist/index.html"
+  publish = "dist"
+
+  # The /api/* routes run as a Netlify Server (netlify/server/index.mts),
+  # which needs Node.js 24 or later.
+  [build.environment]
+    NODE_VERSION = "24"
