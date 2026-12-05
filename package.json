@@ -1,0 +1,13 @@
+{
+  "name": "gym-progress-lift-log",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local workout log dashboard and Excel workbook editor",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}
