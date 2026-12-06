@@ -7,3 +7,4 @@ trusted-devices.json*
 *.key
 *.pem
 *.mmdb
+session_draft.json*

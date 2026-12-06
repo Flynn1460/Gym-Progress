@@ -27,6 +27,7 @@ const LOGIN_HTML = path.join(HERE, 'login.html');
 const BAK = path.join(HERE, 'backups');
 const ACCESS_LOG = path.join(HERE, 'Access_Log.xlsx');
 const TRUSTED_DEVICES = path.join(HERE, 'trusted-devices.json');
+const SESSION_DRAFT = path.join(HERE, 'session_draft.json');
 const PORT = 8765;
 const PASSWORD = process.env.LIFT_LOG_PASSWORD;
 const TLS_CERT_FILE = process.env.TLS_CERT_FILE;
@@ -37,6 +38,8 @@ const SESSION_MS = 12 * 60 * 60 * 1000;
 const DEVICE_MS = 400 * 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
+// A session in progress autosaves every few seconds; log those saves once per this long, not every time.
+const DRAFT_LOG_MS = 15 * 60 * 1000;
 const sessions = new Map();
 const loginFailures = new Map();
 const trustedDevices = new Map();
@@ -44,6 +47,8 @@ let geoReader = null;
 let writeQueue = Promise.resolve();
 let accessQueue = Promise.resolve();
 let deviceQueue = Promise.resolve();
+let draftQueue = Promise.resolve();
+let lastDraftLog = 0;
 
 function configPath(value) {
   return path.isAbsolute(value) ? value : path.join(HERE, value);
@@ -418,6 +423,33 @@ async function restore(name) {
   return { restored: name, backup: before };
 }
 
+// The Session tab keeps the workout in progress here until it is finished, so a reload or a second device doesn't lose it.
+async function readDraft() {
+  try {
+    return JSON.parse(await fs.promises.readFile(SESSION_DRAFT, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    if (error instanceof SyntaxError) {
+      console.warn(`${path.basename(SESSION_DRAFT)} is not valid JSON and was ignored.`);
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function saveDraft(draft) {
+  if (draft === null) {
+    await fs.promises.rm(SESSION_DRAFT, { force: true });
+    return;
+  }
+  if (typeof draft !== 'object' || Array.isArray(draft)) throw new Error('Draft must be an object');
+  const text = JSON.stringify(draft);
+  if (text.length > 200 * 1024) throw new Error('Draft is too large');
+  const tmp = `${SESSION_DRAFT}.tmp`;
+  await fs.promises.writeFile(tmp, text, { mode: 0o600 });
+  await fs.promises.rename(tmp, SESSION_DRAFT);
+}
+
 function send(response, status, body, contentType = 'application/json; charset=utf-8', headers = {}) {
   const data = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
   response.writeHead(status, {
@@ -443,6 +475,7 @@ async function handleRequest(request, response) {
   let contentType = 'application/json; charset=utf-8';
   let headers = {};
   let details = 'request failed';
+  let skipLog = false;
 
   const reply = (code, responseBody, type = 'application/json; charset=utf-8', extraHeaders = {}) => {
     status = code;
@@ -550,6 +583,9 @@ async function handleRequest(request, response) {
     } else if (request.method === 'GET' && url.pathname === '/api/backups') {
       reply(200, await listBackups());
       details = 'backup list';
+    } else if (request.method === 'GET' && url.pathname === '/api/session') {
+      reply(200, await draftQueue.then(readDraft));
+      details = 'session draft read';
     } else if (request.method === 'POST' && (url.pathname === '/api/append' || url.pathname === '/api/restore' || url.pathname === '/api/logout')) {
       const payload = await readJsonBody(request);
       if (url.pathname === '/api/logout') {
@@ -565,6 +601,18 @@ async function handleRequest(request, response) {
         writeQueue = resultPromise.catch(() => {});
         reply(200, await resultPromise);
         details = url.pathname === '/api/append' ? 'workout data updated' : 'workbook restored';
+      }
+    } else if (request.method === 'POST' && url.pathname === '/api/session') {
+      const payload = await readJsonBody(request);
+      if (!payload || typeof payload !== 'object' || !('draft' in payload)) throw new Error('Missing draft');
+      const resultPromise = draftQueue.then(() => saveDraft(payload.draft));
+      draftQueue = resultPromise.catch(() => {});
+      await resultPromise;
+      reply(200, { ok: true });
+      details = payload.draft === null ? 'session draft cleared' : 'session draft saved';
+      if (payload.draft !== null) {
+        if (Date.now() - lastDraftLog < DRAFT_LOG_MS) skipLog = true;
+        else lastDraftLog = Date.now();
       }
     } else {
       if (request.method === 'POST') request.resume();
@@ -582,7 +630,7 @@ async function handleRequest(request, response) {
   }
 
   try {
-    await writeAccessLog({
+    if (!skipLog) await writeAccessLog({
       ip,
       method: request.method,
       path: url.pathname,
