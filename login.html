@@ -16,7 +16,8 @@
     input{width:100%;padding:13px 15px;border:1px solid #ffffff30;border-radius:13px;background:#ffffff0d;color:var(--ink);font:inherit}
     input:focus-visible,button:focus-visible{outline:2px solid var(--sky);outline-offset:3px}
     .remember{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--mute);font-size:14px}
-    .remember input{width:17px;height:17px;accent-color:var(--sky)}
+    .remember input{appearance:none;width:20px;height:20px;border:2px solid #ffffff55;border-radius:6px;cursor:pointer;background:#0000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23102a20' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E") no-repeat center/0;transition:background-size .3s cubic-bezier(.3,1.9,.4,1),background-color .2s}
+    .remember input:checked{background-color:#58e0b0;border-color:#58e0b0;background-size:15px}
     button{width:100%;padding:13px;border:0;border-radius:13px;background:var(--amber);color:#1b1630;font:inherit;font-weight:700;cursor:pointer}
     button:disabled{opacity:.6;cursor:wait}
     #message{min-height:24px;margin:14px 0 0;color:var(--coral);font-size:14px}
@@ -43,6 +44,7 @@
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       button.disabled=true;
+      button.textContent='Unlocking…';
       message.textContent='';
       try{
         const response=await fetch('/api/login',{
@@ -55,6 +57,8 @@
         location.replace('/');
       }catch(error){
         message.textContent=error.message;
+        button.textContent='Unlock';
+        if(!matchMedia('(prefers-reduced-motion:reduce)').matches)form.animate([0,-10,9,-7,5,-3,0].map(x=>({translate:x+'px'})),{duration:420});
         document.querySelector('#password').select();
         button.disabled=false;
       }

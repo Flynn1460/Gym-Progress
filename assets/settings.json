@@ -1,0 +1,15 @@
+{
+  "fonts": {
+    "primary": "Segoe UI",
+    "display": "SF Pro Display",
+    "numeric": "SF Pro Display"
+  },
+  "colors": {
+    "background": "#0c1812",
+    "surface": "#173426",
+    "text": "#f3f6f2",
+    "accent": "#58e0b0",
+    "accentSecondary": "#92d3af",
+    "warning": "#cde58a"
+  }
+}

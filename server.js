@@ -7,6 +7,8 @@ const https = require('node:https');
 const crypto = require('node:crypto');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
+const zlib = require('node:zlib');
+const { promisify } = require('node:util');
 const ExcelJS = require('exceljs');
 const maxmind = require('maxmind');
 
@@ -21,14 +23,18 @@ if (fs.existsSync(envFile)) {
 }
 
 const HERE = __dirname;
-const XLSX = path.join(HERE, 'WKO_Consistent.xlsx');
+const XLSX = path.join(HERE, 'data', 'WKO_Consistent.xlsx');
 const HTML = path.join(HERE, 'lift-log.html');
 const LOGIN_HTML = path.join(HERE, 'login.html');
-const BAK = path.join(HERE, 'backups');
-const ACCESS_LOG = path.join(HERE, 'Access_Log.xlsx');
-const TRUSTED_DEVICES = path.join(HERE, 'trusted-devices.json');
-const SESSION_DRAFT = path.join(HERE, 'session_draft.json');
+const BAK = path.join(HERE, 'data', 'backups');
+const ACCESS_LOG = path.join(HERE, 'data', 'Access_Log.xlsx');
+const TRUSTED_DEVICES = path.join(HERE, 'data', 'trusted-devices.json');
+const SESSION_DRAFT = path.join(HERE, 'data', 'session_draft.json');
 const PORT = 8765;
+const APPS_JS = path.join(HERE, 'modules', 'apps.js');
+const SETTINGS_JSON = path.join(HERE, 'assets', 'settings.json');
+const LOGO_SVG = path.join(HERE, 'assets', 'logo.svg');
+let todoQueue = Promise.resolve();
 const PASSWORD = process.env.LIFT_LOG_PASSWORD;
 const TLS_CERT_FILE = process.env.TLS_CERT_FILE;
 const TLS_KEY_FILE = process.env.TLS_KEY_FILE;
@@ -40,6 +46,10 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
 // A session in progress autosaves every few seconds; log those saves once per this long, not every time.
 const DRAFT_LOG_MS = 15 * 60 * 1000;
+// A full access log is renamed to Access_Log_<time>.xlsx and a new one started, so writing it never gets slow.
+const ACCESS_LOG_MAX_ROWS = 2000;
+// Responses smaller than this aren't worth compressing.
+const COMPRESS_MIN_BYTES = 1024;
 const sessions = new Map();
 const loginFailures = new Map();
 const trustedDevices = new Map();
@@ -173,41 +183,92 @@ function clearAuthCookies() {
   ];
 }
 
-async function writeAccessLog(entry) {
-  const operation = accessQueue.then(async () => {
-    const workbook = new ExcelJS.Workbook();
-    if (fs.existsSync(ACCESS_LOG)) {
-      await workbook.xlsx.readFile(ACCESS_LOG);
+// Changes whenever a file is edited or replaced, including by another program such as Excel.
+async function fileVersion(file) {
+  try {
+    const stat = await fs.promises.stat(file);
+    return `${stat.mtimeMs}:${stat.size}:${stat.ino}`;
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+// The log stays in memory between writes; it is only re-read if the file changed on disk.
+let accessBook = null; // { workbook, version }
+let accessBatch = null; // rows waiting for the next write
+
+function addAccessSheet(workbook) {
+  const sheet = workbook.addWorksheet('Access Log');
+  sheet.addRow([
+    'Timestamp (UTC)', 'IP Address', 'Country', 'Method', 'Path',
+    'User-Agent', 'Device', 'Authenticated', 'Result', 'Details',
+  ]);
+  sheet.getRow(1).font = { bold: true };
+  sheet.views = [{ state: 'frozen', ySplit: 1 }];
+  sheet.autoFilter = 'A1:J1';
+  return sheet;
+}
+
+async function openAccessLog() {
+  const version = await fileVersion(ACCESS_LOG);
+  if (accessBook && accessBook.version === version) return accessBook.workbook;
+  const workbook = new ExcelJS.Workbook();
+  if (version !== null) await workbook.xlsx.readFile(ACCESS_LOG);
+  accessBook = { workbook, version };
+  return workbook;
+}
+
+async function flushAccessLog(rows) {
+  try {
+    let workbook = await openAccessLog();
+    let sheet = workbook.getWorksheet('Access Log') || addAccessSheet(workbook);
+    if (sheet.rowCount > ACCESS_LOG_MAX_ROWS) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      await fs.promises.rename(ACCESS_LOG, ACCESS_LOG.replace(/\.xlsx$/, `_${stamp}.xlsx`));
+      workbook = new ExcelJS.Workbook();
+      sheet = addAccessSheet(workbook);
+      accessBook = { workbook, version: null };
     }
-    let sheet = workbook.getWorksheet('Access Log');
-    if (!sheet) {
-      sheet = workbook.addWorksheet('Access Log');
-      sheet.addRow([
-        'Timestamp (UTC)', 'IP Address', 'Country', 'Method', 'Path',
-        'User-Agent', 'Device', 'Authenticated', 'Result', 'Details',
-      ]);
-      sheet.getRow(1).font = { bold: true };
-      sheet.views = [{ state: 'frozen', ySplit: 1 }];
-      sheet.autoFilter = 'A1:J1';
-    }
-    sheet.addRow([
-      new Date(),
-      entry.ip,
-      countryFor(entry.ip),
-      entry.method,
-      entry.path,
-      entry.userAgent,
-      entry.device,
-      entry.authenticated ? 'Yes' : 'No',
-      entry.success ? 'Success' : 'Failure',
-      entry.details,
-    ]);
-    await workbook.xlsx.writeFile(ACCESS_LOG);
-  });
-  accessQueue = operation.catch(error => {
-    console.error(`Could not write access log: ${error.message}`);
-  });
-  return operation;
+    for (const row of rows) sheet.addRow(row);
+    // Write beside the log, then swap it in, so an interrupted write can't corrupt it.
+    const tmp = `${ACCESS_LOG}.tmp`;
+    await workbook.xlsx.writeFile(tmp, { zip: { compression: 'DEFLATE', compressionOptions: { level: 1 } } });
+    await fs.promises.rename(tmp, ACCESS_LOG);
+    accessBook.version = await fileVersion(ACCESS_LOG);
+  } catch (error) {
+    accessBook = null; // forget rows that never reached the disk
+    throw error;
+  }
+}
+
+// Requests that arrive while the log is being written share the next write.
+// Each one still waits until its own row is saved.
+function writeAccessLog(entry) {
+  if (!accessBatch) {
+    const rows = [];
+    const done = accessQueue.then(() => {
+      accessBatch = null;
+      return flushAccessLog(rows);
+    });
+    accessQueue = done.catch(error => {
+      console.error(`Could not write access log: ${error.message}`);
+    });
+    accessBatch = { rows, done };
+  }
+  accessBatch.rows.push([
+    new Date(),
+    entry.ip,
+    countryFor(entry.ip),
+    entry.method,
+    entry.path,
+    entry.userAgent,
+    entry.device,
+    entry.authenticated ? 'Yes' : 'No',
+    entry.success ? 'Success' : 'Failure',
+    entry.details,
+  ]);
+  return accessBatch.done;
 }
 
 function failureState(ip) {
@@ -279,6 +340,30 @@ async function readRows() {
     ]);
   });
   return out;
+}
+
+// Parsing the workbook is slow, so keep the JSON until the file changes.
+let dataCache = null; // { version, body: Promise<Buffer> }
+async function workoutData() {
+  const version = await fileVersion(XLSX);
+  if (!dataCache || dataCache.version !== version) {
+    const entry = { version, body: readRows().then(rows => Buffer.from(JSON.stringify(rows))) };
+    entry.body.catch(() => { if (dataCache === entry) dataCache = null; });
+    dataCache = entry;
+  }
+  return dataCache.body;
+}
+
+const fileCache = new Map(); // path -> { version, body, etag }
+async function staticFile(file) {
+  const version = await fileVersion(file);
+  let entry = fileCache.get(file);
+  if (!entry || entry.version !== version) {
+    const body = await fs.promises.readFile(file); // a missing file still fails with ENOENT
+    entry = { version, body, etag: `W/"${hash(body).slice(0, 32)}"` };
+    fileCache.set(file, entry);
+  }
+  return entry;
 }
 
 async function backup(tag = '') {
@@ -450,16 +535,80 @@ async function saveDraft(draft) {
   await fs.promises.rename(tmp, SESSION_DRAFT);
 }
 
-function send(response, status, body, contentType = 'application/json; charset=utf-8', headers = {}) {
-  const data = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
+// Merges by id, newest change wins. Also counts devices seen in the last 40 seconds.
+const seen = new Map();
+let lastSyncLog = 0;
+async function syncDocs(data, client) {
+  const now = Date.now();
+  seen.set(String(client), now);
+  for (const [id, time] of seen) if (now - time > 40000) seen.delete(id);
+  const out = { peers: seen.size };
+  for (const kind of ['todos', 'notes', 'body']) {
+    const file = path.join(HERE, `${kind}.json`);
+    let saved = [];
+    try {
+      saved = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    const byId = new Map(saved.map(item => [item.id, item]));
+    const incoming = Array.isArray(data?.[kind]) ? data[kind] : [];
+    let changed = false;
+    for (const item of incoming) {
+      if (item && typeof item.id === 'string' && !(byId.get(item.id)?.u > item.u)) {
+        if (JSON.stringify(byId.get(item.id)) !== JSON.stringify(item)) changed = true;
+        byId.set(item.id, item);
+      }
+    }
+    out[kind] = [...byId.values()];
+    if (changed) {
+      await fs.promises.writeFile(`${file}.tmp`, JSON.stringify(out[kind]), { mode: 0o600 });
+      await fs.promises.rename(`${file}.tmp`, file);
+    }
+  }
+  return out;
+}
+
+const encoders = {
+  br: promisify(zlib.brotliCompress),
+  gzip: promisify(zlib.gzip),
+};
+// Cached buffers (pages, scripts, workout data) are only compressed once.
+const compressed = new WeakMap(); // Buffer -> { br?: Promise<Buffer>, gzip?: Promise<Buffer> }
+
+function compress(data, encoding) {
+  let variants = compressed.get(data);
+  if (!variants) compressed.set(data, variants = {});
+  variants[encoding] ||= encoders[encoding](data, encoding === 'br'
+    ? { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }
+    : { level: 6 });
+  return variants[encoding];
+}
+
+async function send(response, status, body, contentType = 'application/json; charset=utf-8', headers = {}) {
+  let data = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
+  const encodingHeaders = {};
+  if (data.length >= COMPRESS_MIN_BYTES) {
+    const accepted = String(response.req.headers['accept-encoding'] || '').split(',')
+      .filter(part => !/;\s*q=0(\.0*)?\s*$/.test(part))
+      .map(part => part.split(';')[0].trim());
+    const encoding = ['br', 'gzip'].find(name => accepted.includes(name));
+    encodingHeaders.Vary = 'Accept-Encoding';
+    if (encoding) {
+      data = await compress(data, encoding);
+      encodingHeaders['Content-Encoding'] = encoding;
+    }
+  }
   response.writeHead(status, {
     'Content-Type': contentType,
-    'Content-Length': data.length,
+    // A 304 has no body; a length of 0 would misdescribe the cached copy.
+    ...(status === 304 ? {} : { 'Content-Length': data.length }),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+    'Content-Security-Policy': "default-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+    ...encodingHeaders,
     ...headers,
   });
   response.end(data);
@@ -482,6 +631,14 @@ async function handleRequest(request, response) {
     body = responseBody;
     contentType = type;
     headers = extraHeaders;
+  };
+  // Pages and scripts: the browser keeps a copy but must check back every time (sign-in is checked first).
+  const replyFile = async (file, type) => {
+    const { body: fileBody, etag } = await staticFile(file);
+    const cacheHeaders = { ETag: etag, 'Cache-Control': 'private, no-cache' };
+    const known = (request.headers['if-none-match'] || '').split(',').map(tag => tag.trim());
+    if (known.includes(etag)) reply(304, Buffer.alloc(0), type, cacheHeaders);
+    else reply(200, fileBody, type, cacheHeaders);
   };
   const forbiddenOrigin = () => {
     const origin = request.headers.origin;
@@ -575,10 +732,27 @@ async function handleRequest(request, response) {
       reply(403, { error: 'Forbidden' });
       details = 'request rejected';
     } else if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/lift-log.html')) {
-      reply(200, await fs.promises.readFile(HTML), 'text/html; charset=utf-8');
+      await replyFile(HTML, 'text/html; charset=utf-8');
       details = 'website';
+    } else if (request.method === 'GET' && (url.pathname === '/apps.js' || url.pathname === '/modules/apps.js')) {
+      await replyFile(APPS_JS, 'text/javascript; charset=utf-8');
+      details = 'website script';
+    } else if (request.method === 'GET' && url.pathname === '/settings.json') {
+      await replyFile(SETTINGS_JSON, 'application/json; charset=utf-8');
+      details = 'theme settings';
+    } else if (request.method === 'GET' && url.pathname === '/logo.svg') {
+      await replyFile(LOGO_SVG, 'image/svg+xml');
+      details = 'app logo';
+    } else if (request.method === 'POST' && url.pathname === '/api/sync') {
+      const payload = await readJsonBody(request);
+      const result = todoQueue.then(() => syncDocs(payload.data, payload.client));
+      todoQueue = result.catch(() => {});
+      reply(200, await result);
+      details = 'app sync';
+      if (Date.now() - lastSyncLog < DRAFT_LOG_MS) skipLog = true;
+      else lastSyncLog = Date.now();
     } else if (request.method === 'GET' && url.pathname === '/api/data') {
-      reply(200, await writeQueue.then(readRows));
+      reply(200, await writeQueue.then(workoutData));
       details = 'workout data';
     } else if (request.method === 'GET' && url.pathname === '/api/backups') {
       reply(200, await listBackups());
@@ -597,7 +771,7 @@ async function handleRequest(request, response) {
         const operation = () => url.pathname === '/api/append'
           ? append(payload.rows)
           : restore(payload.name);
-        const resultPromise = writeQueue.then(operation);
+        const resultPromise = writeQueue.then(operation).finally(() => { dataCache = null; });
         writeQueue = resultPromise.catch(() => {});
         reply(200, await resultPromise);
         details = url.pathname === '/api/append' ? 'workout data updated' : 'workbook restored';

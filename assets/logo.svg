@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Gym Progress assistant">
+  <defs>
+    <linearGradient id="fur" x1="18" y1="10" x2="106" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#91d7a8"/>
+      <stop offset="1" stop-color="#3f8061"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="#173426"/>
+  <circle cx="36" cy="36" r="18" fill="#6fb58c"/>
+  <circle cx="92" cy="36" r="18" fill="#6fb58c"/>
+  <circle cx="36" cy="36" r="9" fill="#b9e5c4"/>
+  <circle cx="92" cy="36" r="9" fill="#b9e5c4"/>
+  <circle cx="64" cy="70" r="46" fill="url(#fur)"/>
+  <ellipse cx="64" cy="83" rx="27" ry="21" fill="#dff3df"/>
+  <circle cx="49" cy="64" r="5" fill="#10241a"/>
+  <circle cx="79" cy="64" r="5" fill="#10241a"/>
+  <circle cx="47" cy="62" r="1.5" fill="#fff"/>
+  <circle cx="77" cy="62" r="1.5" fill="#fff"/>
+  <path d="M57 76c4 5 10 5 14 0" fill="none" stroke="#10241a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M64 72l-7 6h14z" fill="#10241a"/>
+  <rect x="26" y="106" width="76" height="9" rx="4.5" fill="#58e0b0"/>
+  <path d="M91 105l13-13" fill="none" stroke="#58e0b0" stroke-width="8" stroke-linecap="round"/>
+</svg>
