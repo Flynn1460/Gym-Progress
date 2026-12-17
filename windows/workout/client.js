@@ -7,7 +7,7 @@ const sameType=d=>{const t=dayType[d]||'Workout';return days.filter(x=>(dayType[
 // one card per exercise, built like a folded exercise in the session window: name on the left, weight over reps for each set on the right
 function sessionHtml(d){
  const names=[...new Set((indexed().byDate.get(d)||[]).map(r=>r.e))];
- return names.map(n=>`<section class="xc compact sd-ex"><div class="xh"><span class="xname static">${esc(n)}</span><div class="compact-summary">${setsOn(n,d).map((x,i)=>`<span class="cset" aria-label="Set ${i+1}: ${x.w==null?'no weight':x.w===0?'bodyweight':x.w+' kg'}, ${x.r>0?x.r+' reps':'not done'}"><b>${fwx(n,x.w)}</b><i>${x.r>0?x.r:'\u2013'}</i></span>`).join('')}</div></div></section>`).join('');
+ return names.map(n=>`<section class="xc compact sd-ex"><div class="xh"><span class="xname static" title="Double-click to rename">${esc(n)}</span><div class="compact-summary">${setsOn(n,d).map((x,i)=>`<span class="cset" aria-label="Set ${i+1}: ${x.w==null?'no weight':x.w===0?'bodyweight':x.w+' kg'}, ${x.r>0?x.r+' reps':'not done'}"><b>${fwx(n,x.w)}</b><i>${x.r>0?x.r:'\u2013'}</i></span>`).join('')}</div></div></section>`).join('');
 }
 // dir: -1 came from the previous session of this type, 1 from the next one, 0 opened from the calendar
 function dayInfo(d,dir=0){
@@ -37,7 +37,7 @@ function calBack(){
  return true;
 }
 dlg.addEventListener('click',e=>{
- if(dlg.classList.contains('sdv')&&e.target===dlg){
+ if((dlg.classList.contains('sdv')||dlg.querySelector('#cv'))&&e.target===dlg){
   const r=dlg.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close();
   return;
@@ -108,7 +108,7 @@ function bodyChart(){
  box.onpointermove=box.onpointerdown=null;
  box.innerHTML=`<svg width="${w}" height="${h}">${series(m.map(p=>[dn(p.id),p.w]),X,h,'#58e0b0','kg',4)}${series(m.map(p=>[dn(p.id),p.h]),X,h,'#cde58a','in',w-36)}<text x="46" y="${h-8}" class="ax">${dstr(a)}</text><text x="${w-46}" y="${h-8}" class="ax" text-anchor="end">${dstr(b)}</text></svg>`;
 }
-function showBody(){bodyOn=true;cur=null;const c=meas().at(-1);$$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.body!==undefined));
+function showBody(){bodyOn=true;cur=null;$('#gapbox').hidden=true;const c=meas().at(-1);$$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.body!==undefined));
  $('#exname').textContent='Weight & height';$('#meta').innerHTML='<span style="color:#58e0b0">Weight (kg), left</span> and <span style="color:#cde58a">height (in), right</span>';
  $('#stats').innerHTML=`<div><b>${c.w.toFixed(2)} kg</b><span>Weight</span></div><div><b>${c.h.toFixed(2)} in</b><span>Height</span></div>`;$('.predict').style.display='none';$('#strength').hidden=true;draw()}
 function relOverlay(X,m,w,h){if(!relOn||!absOn||!cur?.load)return'';const latest=cur.pts.at(-1)?.t||today,cut=window.progressRange==='year'?latest-365:window.progressRange==='3month'?latest-92:-Infinity;const d=cur.pts.filter(p=>p.t>=cut).map(p=>{const b=bodyAt(p.t);return b&&[p.t,p.y/b*100]}).filter(Boolean);return d.length?series(d,X,h,'#92d3af','% of bodyweight',w-m.r+8):''}
@@ -120,3 +120,80 @@ $('#strength').onclick=e=>{
  $$('#strength button').forEach(x=>{const on=x.dataset.view==='rel'?relOn:absOn;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
  paintHead();draw();
 };
+
+// ---------- rename an exercise everywhere in the workbook ----------
+// Double-click (or double-tap) an exercise name in Progress or in a past session in the calendar. A single click does what it always did.
+// Renaming to a name that already exists merges the two. A backup is saved first and Undo appears afterwards (it restores that backup).
+let xrTap={k:'',t:0};
+function onDouble(root,sel,nameOf,fn){
+ root.addEventListener('click',e=>{
+  const el=e.target.closest(sel);if(!el)return;
+  const k=nameOf(el),t=performance.now();
+  if(xrTap.k===k&&t-xrTap.t<420){xrTap={k:'',t:0};fn(k)}else xrTap={k,t};
+ });
+}
+onDouble($('#list'),'button[data-e]>span:first-child',el=>el.closest('button').dataset.e,n=>xrOpen({name:n}));
+onDouble(dlg,'#sd .xname.static',el=>el.textContent.trim(),n=>xrOpen({name:n}));
+const isoOf=d=>new Date(d*864e5).toISOString().slice(0,10);
+function xrOpen(o){
+ if(!rows||!rows.some(r=>r.e===o.name))return;
+ const inRange=r=>r.e===o.name&&(o.min==null||r.d>=o.min)&&(o.max==null||r.d<=o.max),
+  recs=rows.filter(inRange),sess=new Set(recs.map(r=>r.d)),ds=[...sess].sort((a,b)=>a-b),
+  scope=o.min!=null||o.max!=null;
+ $('#xrdlg')?.remove();
+ const d=document.createElement('dialog');d.id='xrdlg';
+ d.innerHTML=`<form method="dialog"><h3>Rename exercise</h3>
+  <p class="sub">${scope?`Only the ${sess.size} session${sess.size===1?'':'s'} from ${dstr(ds[0])} to ${dstr(ds.at(-1))} will change, the rest keep the old name.`:`Changes ${sess.size} session${sess.size===1?'':'s'} in your workbook, from ${dstr(ds[0])} to ${dstr(ds.at(-1))}.`} A backup is saved first.</p>
+  <input class="fi" id="xrin" list="xrl" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="New exercise name" value="${esc(o.name)}">
+  <datalist id="xrl">${Object.keys(exCount).sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <p class="hint" id="xrmsg" style="min-height:20px"></p>
+  <div class="fl"><button class="btn alt" value="no" formnovalidate>Cancel</button><span class="g"></span><button class="btn good" id="xrok" value="ok">Rename</button></div></form>`;
+ document.body.append(d);
+ const inp=d.querySelector('#xrin'),msg=d.querySelector('#xrmsg'),ok=d.querySelector('#xrok');
+ // what the new name will be saved as: an existing spelling is reused, bodyweight names lose a leading "Weighted"
+ const target=()=>{const nm=canonName(inp.value);if(!nm)return'';return key(nm)===key(o.name)?nm:knownNames().get(key(nm))||nm};
+ const check=()=>{const t=target();ok.disabled=!t||t===o.name;
+  msg.style.color='var(--mute)';
+  msg.textContent=!t?'Type a name.':t===o.name?'That is the current name.':rows.some(r=>r.e===t)?`${t} already exists, so these sessions will be merged into it.`:'';
+  msg.style.color=!ok.disabled&&rows.some(r=>r.e===t)?'var(--amber)':'var(--mute)'};
+ inp.oninput=check;check();
+ let busy=false;
+ d.addEventListener('close',()=>{if(d.returnValue==='ok'&&!busy)go();else d.remove()});
+ inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!ok.disabled)ok.click()}};
+ async function go(){
+  busy=true;const to=target(),sel=cur?.e,calDay=!$('#sd')?.hidden&&$('#sd')?.dataset.day;
+  try{
+   const res=await API('/api/rename',{from:o.name,to,min:o.min!=null?isoOf(o.min):undefined,max:o.max!=null?isoOf(o.max):undefined});
+   await load();
+   const reselect=name=>{if(name&&rows.some(r=>r.e===name))pick(name)};
+   reselect(o.part==='old'?sel:sel===o.name?to:sel);
+   if(calDay)dayInfo(+calDay);
+   success();toast(`Renamed ${res.renamed} record${res.renamed===1?'':'s'} to ${to}`);
+   lxUndoAdd(`Renamed ${o.name}`,async()=>{await API('/api/restore',{name:res.backup});await load();reselect(sel);if(calDay&&!$('#sd')?.hidden)dayInfo(+$('#sd').dataset.day)});
+  }catch(err){toast(err.message,true)}
+  d.remove();
+ }
+ d.showModal();inp.focus();inp.select();
+}
+// ---------- "same exercise?" warning in Progress ----------
+// More than 3 months between two sessions of an exercise (92 days, the same as the 3 Months graph button) may mean two different exercises share a name.
+const GAP_DAYS=92,SAME_KEY='liftlog.sameex.v1';
+const sameSeen=()=>{try{return JSON.parse(localStorage.getItem(SAME_KEY))||{}}catch(e){return{}}};
+function paintGap(e){
+ const box=$('#gapbox');if(!box)return;
+ const seen=sameSeen(),ds=[...new Set(rowsFor(e).map(r=>r.d))].sort((a,b)=>a-b);
+ let g=null;
+ for(let i=ds.length-1;i>0;i--)if(ds[i]-ds[i-1]>GAP_DAYS&&!seen[e+'|'+ds[i]]){g={a:ds[i-1],b:ds[i]};break}
+ if(!g){box.hidden=true;box.innerHTML='';return}
+ const mo=Math.round((g.b-g.a)/30.44);
+ box.dataset.e=e;box.dataset.a=g.a;box.dataset.b=g.b;
+ box.innerHTML=`<b>Is this the same exercise?</b> You did ${esc(e)} on ${dstr(g.a)}, then not again until ${dstr(g.b)}, about ${mo} months later. If these are really two different exercises, give the old or the new version its own name so their progress is not mixed together.<div class="btns"><button type="button" class="btn alt" data-g="same">Same exercise</button><button type="button" class="btn alt" data-g="old">Rename the old one</button><button type="button" class="btn alt" data-g="new">Rename the new one</button></div>`;
+ box.hidden=false;
+}
+$('#gapbox').addEventListener('click',e=>{
+ const b=e.target.closest('[data-g]');if(!b)return;
+ const box=$('#gapbox'),n=box.dataset.e,a=+box.dataset.a,c=+box.dataset.b;
+ if(b.dataset.g==='same'){const s=sameSeen();s[n+'|'+c]=1;try{localStorage.setItem(SAME_KEY,JSON.stringify(s))}catch(_){}box.hidden=true}
+ else if(b.dataset.g==='old')xrOpen({name:n,max:a,part:'old'});
+ else xrOpen({name:n,min:c,part:'new'});
+});

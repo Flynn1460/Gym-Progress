@@ -508,7 +508,9 @@ export function createApiHandler({ storeForContext, password, ExcelJS: ExcelJs =
         } else if (workoutApi.matches(request.method, url.pathname)) {
           let result;
           const reply = (code, body, type = 'application/json; charset=utf-8', headers = {}) => {
-            result = bufferResponse(body, code, type, headers);
+            // objects and arrays are sent as JSON (the local server does the same); without this they arrive as "[object Object]"
+            const plain = body && typeof body === 'object' && !Buffer.isBuffer(body) && !(body instanceof Uint8Array);
+            result = bufferResponse(plain ? JSON.stringify(body) : body, code, type, headers);
           };
           const routeResult = await workoutApi.handle(request.method, url.pathname, {
             request,
@@ -521,6 +523,7 @@ export function createApiHandler({ storeForContext, password, ExcelJS: ExcelJs =
             writeDraft: operation => operation(),
             append: workbookService.append,
             restore: workbookService.restore,
+            rename: workbookService.rename,
             saveDraft: workbookService.saveDraft,
           });
           response = result;

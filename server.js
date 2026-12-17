@@ -44,6 +44,7 @@ const APP_SCRIPTS = new Map([
 ]);
 const SETTINGS_JSON = path.join(HERE, 'assets', 'settings.json');
 const LOGO_SVG = path.join(HERE, 'assets', 'logo.svg');
+const APPLE_ICON = path.join(HERE, 'assets', 'apple-touch-icon.png');
 const storage = createLocalStorage(HERE);
 const workbookService = createWorkbookService({ storage, ExcelJS });
 const syncService = createSyncService({ storage });
@@ -332,6 +333,7 @@ async function staticFile(file) {
 const append = workbookService.append;
 const listBackups = workbookService.listBackups;
 const restore = workbookService.restore;
+const rename = workbookService.rename;
 const readDraft = workbookService.readDraft;
 const saveDraft = workbookService.saveDraft;
 const { syncDocs } = syncService;
@@ -525,6 +527,9 @@ async function handleRequest(request, response) {
     } else if (request.method === 'GET' && url.pathname === '/logo.svg') {
       await replyFile(LOGO_SVG, 'image/svg+xml');
       details = 'app logo';
+    } else if (request.method === 'GET' && url.pathname === '/apple-touch-icon.png') {
+      await replyFile(APPLE_ICON, 'image/png');
+      details = 'home screen icon';
     } else if (request.method === 'POST' && url.pathname === '/api/sync') {
       const payload = await readJsonBody(request);
       const result = todoQueue.then(() => syncDocs(payload.data, payload.client));
@@ -551,6 +556,7 @@ async function handleRequest(request, response) {
         writeDraft: writeSessionDraft,
         append,
         restore,
+        rename,
         saveDraft,
       });
       details = result.details;

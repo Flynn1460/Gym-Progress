@@ -8,3 +8,4 @@ dist/
 *.pem
 *.mmdb
 ._saving.xlsx
+/SkimmedApp/

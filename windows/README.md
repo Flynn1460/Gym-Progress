@@ -10,15 +10,15 @@ The root `apps.js` loader starts the shared shell, the window clients, and then 
 - `main.js`: Home, navigation, shared sync, and common interactions.
 - `netlify.toml`: static deploy copies for the same entry points and window files.
 - `package.json` and `package-lock.json`: root npm manifest and lockfile. On Windows PowerShell, run `npm.cmd ci` to install and `npm.cmd start` to start the local app.
-- `assets/` and `data/`: global assets, workout data, and synced notes/tasks (`data/notes.json`, `data/todos.json`).
+- `assets/` and `data/`: global assets (including `apple-touch-icon.png`, the home screen icon), workout data, and synced notes/tasks (`data/notes.json`, `data/todos.json`).
 
 ## Window folders
 
 - `todo/client.js`: To-do UI and interactions. Sync uses the shared `/api/sync` API.
-- `notes/client.js`: Notes UI and interactions. Sync uses the shared `/api/sync` API.
+- `notes/client.js`: Notes UI and interactions (titles, bold, italic, underline, the format tray, and the `/wko-upload ** ... **` and `/wko-backups` commands that replaced the Upload tab). Sync uses the shared `/api/sync` API.
 - `work/client.js`: Work Tracker UI and interactions. Sync uses the shared `/api/sync` API.
-- `workout/index.html`: Workout page and workout tabs.
-- `workout/client.js`: Workout calendar, measurements, and related client behavior.
+- `workout/index.html`: Workout page and workout tabs (Dashboard, Progress, Session).
+- `workout/client.js`: Workout calendar, measurements, exercise renaming (double-click a name), the "same exercise?" warning, and related client behavior.
 - `workout/api.js`: Workout-specific data, backup, and session API dispatch.
 
 For a window-specific change, include that window's folder and the shared root files above. Include `assets/` or `data/` only if the change depends on those files. Home is in `main.js`, not a window folder.

@@ -2,7 +2,7 @@
   # No framework or bundler: the site is published as a static page.
   # Copy it into a dedicated publish folder as index.html so the workbook,
   # backups and server code in the repo root are not published.
-  command = "mkdir -p dist/assets dist/windows/todo dist/windows/workout dist/windows/notes dist/windows/work && cp windows/workout/index.html dist/index.html && cp login.html dist/login.html && cp app-shell.js apps.js main.js dist/ && cp windows/todo/client.js dist/windows/todo/client.js && cp windows/workout/client.js dist/windows/workout/client.js && cp windows/notes/client.js dist/windows/notes/client.js && cp windows/work/client.js dist/windows/work/client.js && cp assets/logo.svg dist/logo.svg && cp assets/settings.json dist/settings.json"
+  command = "mkdir -p dist/assets dist/windows/todo dist/windows/workout dist/windows/notes dist/windows/work && cp windows/workout/index.html dist/index.html && cp login.html dist/login.html && cp app-shell.js apps.js main.js dist/ && cp windows/todo/client.js dist/windows/todo/client.js && cp windows/workout/client.js dist/windows/workout/client.js && cp windows/notes/client.js dist/windows/notes/client.js && cp windows/work/client.js dist/windows/work/client.js && cp assets/logo.svg dist/logo.svg && cp assets/apple-touch-icon.png dist/apple-touch-icon.png && cp assets/settings.json dist/settings.json"
   publish = "dist"
 
   [build.environment]

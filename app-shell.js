@@ -41,6 +41,8 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 @media(max-width:420px){.sd-tn{display:none}}
 .xc.compact.sd-ex .xh{padding-right:0;min-height:0}.xc.sd-ex:last-child{margin-bottom:0}
 .xh button.ren{font-weight:700;border:0;background:none;padding:0;min-height:36px;text-align:left;cursor:pointer;color:var(--ink)}
+#xrdlg{margin:auto;width:min(460px,calc(100% - 20px));max-height:90dvh;padding:18px;border:1px solid #ffffff22;border-radius:24px;background:linear-gradient(160deg,var(--t1),var(--t2));color:var(--ink)}#xrdlg::backdrop{background:#05060fcc}#xrdlg form{display:grid;gap:10px}#xrdlg h3{font-size:19px;letter-spacing:-.02em}
+#xrdlg .btn.good{background:linear-gradient(135deg,#52e38f,#25b866);color:#04210f}
 #home.on{grid-template-columns:1fr}#home>.pane{cursor:pointer;overflow:auto}
 @media(min-width:801px){#home.on{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;height:calc(100dvh - 82px);max-width:1400px}#sheet{transform:translate(-50%,-50%) scale(.3)}#sheet.on{transform:translate(-50%,-50%)}}
 .mini{display:grid;grid-template-columns:repeat(7,18px);gap:4px}.mini b{height:18px;border-radius:5px;border:1px solid #ffffff1c}.mini .went{background:#1c7c45;border-color:#1c7c45}
@@ -48,7 +50,34 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 .sl{display:block;width:100%;height:36px}
 #notes.on{display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto;padding:8px 16px 90px}
 .ng{border-radius:14px;overflow:hidden;margin:6px 0 14px}.nr{display:block;width:100%;text-align:left;padding:12px 16px;border:0;border-bottom:1px solid #ffffff14;background:var(--t1);color:var(--ink);font:inherit;cursor:pointer}.nr small{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#nt{width:100%;height:calc(100dvh - 180px);border:0;outline:0;resize:none;background:none;color:var(--ink);font:inherit;font-size:17px;line-height:1.6}.fab{position:fixed;right:24px;bottom:24px}
+#nt{position:relative;width:100%;height:calc(100dvh - 180px);overflow-y:auto;-webkit-overflow-scrolling:touch;outline:0;background:none;color:var(--ink);font:inherit;font-size:17px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;caret-color:var(--mint)}
+#nt[data-empty]::before{content:attr(data-ph);position:absolute;color:var(--mute);pointer-events:none}
+#nt h1{font-size:28px;line-height:1.25;letter-spacing:-.03em;font-weight:700;padding-bottom:2px}#nt b{font-weight:700}
+/* format tray: top right, level with the back arrow. Phones: the 3-line button opens it as a floating window. */
+#nfmt{position:fixed;z-index:60;top:calc(17px + var(--vt,0px));right:28px;display:flex;align-items:center;gap:8px}#nfmt[hidden],body:not([data-app=notes]) #nfmt{display:none}
+.nfm-menu,.nfm-tray{border:1px solid #ffffff24;background:#10241ad6;background:color-mix(in srgb,var(--t2) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 20px #0006,inset 0 1px 0 #ffffff14;color:var(--ink)}
+.nfm-menu{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border-radius:50%;cursor:pointer;transition:transform .15s,border-color .2s}
+.nfm-menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.nfm-menu:hover{border-color:#58e0b066}.nfm-menu:active{transform:scale(.92)}
+.nfm-tray{display:none;order:-1;align-items:center;gap:2px;height:44px;padding:4px 6px;border-radius:99px}
+#nfmt.open .nfm-tray{display:flex;animation:nfin .22s cubic-bezier(.2,.9,.3,1)}
+@keyframes nfin{from{opacity:0;transform:translateX(10px) scale(.96)}}
+.nfm-tray button{display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--mute);font:inherit;font-size:16px;cursor:pointer;transition:background .15s,color .15s}
+.nfm-tray button:hover{background:#ffffff14;color:var(--ink)}.nfm-tray button.on{background:#58e0b026;color:var(--mint)}
+.nfm-sep{width:1px;height:20px;margin:0 6px;background:#ffffff33}
+.wko-card{position:fixed;z-index:270;top:calc(72px + env(safe-area-inset-top));left:50%;translate:-50% 0;width:min(430px,calc(100% - 24px));max-height:calc(100dvh - 110px);overflow:auto;padding:16px 18px;border:1px solid #58e0b066;border-radius:22px;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 18px 50px #000a;animation:wkoin .35s cubic-bezier(.3,1.4,.5,1)}
+@keyframes wkoin{from{opacity:0;transform:translateY(-16px) scale(.94)}}
+.wko-card .wh{display:block;font-size:17px;letter-spacing:-.02em}.wko-card p{margin:6px 0;font-size:13px;color:var(--mute)}
+.wko-card ul{list-style:none;margin:8px 0;display:grid;gap:4px;font-size:14px}.wko-card .note{margin:8px 0 0}.wko-card .btns{margin-top:12px;justify-content:flex-end}
+.wko-card .btn.good{background:linear-gradient(135deg,#52e38f,#25b866);color:#04210f}
+@media(max-width:800px){
+ #nfmt{top:calc(12px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right))}
+ .nfm-tray{position:fixed;top:calc(66px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right));height:auto;padding:8px;gap:4px;border-radius:20px;background:var(--t2);box-shadow:0 14px 40px #000a}
+ .nfm-tray button{min-width:46px;height:46px;font-size:18px}.nfm-sep{height:26px}
+ #nfmt.open .nfm-tray{animation:nfinm .24s cubic-bezier(.2,.9,.3,1)}
+}
+@keyframes nfinm{from{opacity:0;transform:translateY(-8px) scale(.94)}}
+.fab{position:fixed;right:24px;bottom:24px}
 @media(max-width:800px){#dlg{max-height:calc(100dvh - 2*(64px + env(safe-area-inset-top)))}}
 /* home: Workout card */
 .wk1 .wk-l,.wk1 .wk-r{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -89,6 +118,7 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
    (rotate back, or use the arrow, to leave). Every other window keeps its normal layout when the phone is turned. */
 @media(orientation:landscape) and (max-height:520px){
  body.gv{padding-bottom:0}
+ #gapbox:not([hidden]){margin:4px 0 0;padding:6px 10px;font-size:11px}#gapbox .btns{margin-top:4px}
  body.gv header{display:none}
  body.gv .lx-undo{top:auto;right:auto;left:calc(12px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom))}
  :is(#prog,#work).on{display:grid;grid-template-columns:clamp(120px,22vw,168px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px;height:100vh;height:100dvh;max-width:none;margin:0;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
@@ -113,7 +143,7 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 }
 </style>`);
 document.body.insertAdjacentHTML('beforeend','<main id="home" class="view"></main><main id="todo" class="view"></main><main id="notes" class="view"></main><main id="work" class="view"><aside id="wlist"></aside><section class="stage"><div class="head"><div><h2>Work tracker</h2><p id="wmeta"></p></div><div id="wstats"></div></div><div class="ctrls"><div class="range" id="wrange" aria-label="Work time range"><button type="button" data-range="1m">1 Month</button><button type="button" data-range="3m">3 Months</button><button type="button" data-range="all" class="on">All Time</button></div><div class="range" id="wview" aria-label="Graph type"><button type="button" data-view="day" class="on" aria-pressed="true">Daily</button><button type="button" data-view="total" aria-pressed="false">Running total</button></div></div><div id="wchart"></div></section></main><dialog id="dlg"></dialog>');
-document.querySelector('header .brand').outerHTML='<button class="brand" type="button"><img src="/logo.svg" alt=""><span>Lift log</span></button>';
+document.querySelector('header .brand').outerHTML='<button class="brand" type="button" aria-label="Home"><img src="/logo.svg" alt=""></button>';
 $('.brand').onclick=()=>location.hash='home';
 const dlg=$('#dlg');
 // ---------- shared sync: newest change wins; 5s while writing or with 2+ devices, else 25s ----------

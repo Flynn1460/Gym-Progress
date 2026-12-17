@@ -6,6 +6,7 @@ const routes = new Set([
   'GET /api/session',
   'POST /api/append',
   'POST /api/restore',
+  'POST /api/rename',
   'POST /api/session',
 ]);
 
@@ -35,6 +36,11 @@ async function handle(method, pathname, context) {
   if (method === 'POST' && pathname === '/api/restore') {
     context.reply(200, await context.writeWorkout(() => context.restore(payload.name)));
     return { details: 'workbook restored' };
+  }
+  if (method === 'POST' && pathname === '/api/rename') {
+    const range = { min: payload.min, max: payload.max };
+    context.reply(200, await context.writeWorkout(() => context.rename(payload.from, payload.to, range)));
+    return { details: 'exercise renamed' };
   }
   if (!payload || typeof payload !== 'object' || !('draft' in payload)) {
     const error = new Error('Missing draft');

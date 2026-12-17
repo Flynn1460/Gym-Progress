@@ -175,3 +175,31 @@ test('migration uploads are verified, non-overwriting, and blocked on previews',
   assert.equal(previewUpload.status, 403);
   assert.equal(previewStore.entries.has('data/backups/nested/session.xlsx'), false);
 });
+
+test('Netlify API renames an exercise in the workbook', async () => {
+  const { createApiHandler } = await import('../netlify/functions/api.mjs');
+  const productionStore = createMemoryStore();
+  const stores = new Map([['gym-progress-data', productionStore]]);
+  const context = { deploy: { context: 'production' }, ip: '192.0.2.1', geo: { country: { name: 'Test' } } };
+  const handler = createApiHandler({
+    password: 'a-test-password-long-enough',
+    storeForContext: (_context, name) => stores.get(name),
+  });
+  await productionStore.set('data/WKO_Consistent.xlsx', await workbookBytes());
+  const cookie = await login(handler, context);
+  const response = await handler(new Request('https://gym.test/api/rename', {
+    method: 'POST',
+    headers: {
+      Cookie: cookie,
+      Origin: 'https://gym.test',
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'lift-log',
+    },
+    body: JSON.stringify({ from: 'Bench press', to: 'Flat bench' }),
+  }), context);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).renamed, 1);
+  const data = await handler(new Request('https://gym.test/api/data', { headers: { Cookie: cookie } }), context);
+  assert.deepEqual(await data.json(), [['2026-12-01', 'Push', 'Flat bench', 80, [8]]]);
+});
+

@@ -197,6 +197,52 @@ function createWorkbookService({ storage, ExcelJS }) {
     });
   }
 
+  // Renames an exercise everywhere it is spelled exactly `from` (optionally only between two ISO dates, inclusive).
+  // Renaming to a name that already exists merges the two. A backup is saved first, like every other change.
+  async function rename(from, to, range = {}) {
+    const clean = value => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '');
+    const target = clean(to);
+    if (typeof from !== 'string' || !from.trim()) throw badRequest('Missing exercise name');
+    if (!target || target.length > 80) throw badRequest('Type a new name (up to 80 characters)');
+    if (target === from) throw badRequest('That is already the name');
+    const isoDate = value => {
+      if (value == null) return null;
+      if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value)) throw badRequest('Bad date');
+      return value;
+    };
+    const min = isoDate(range.min);
+    const max = isoDate(range.max);
+    return serializeWrite(async () => {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const current = await storage.readWithMetadata(WORKBOOK_KEY);
+        if (!current) throw new Error('Workout workbook not found');
+        const workbook = await loadWorkbook(current.data);
+        const sheet = workbook.worksheets[0];
+        let renamed = 0;
+        const days = new Set();
+        sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+          if (rowNumber < 2) return;
+          const date = iso(cellValue(row.getCell(1).value));
+          if (cellValue(row.getCell(4).value) !== from) return;
+          if ((min && (!date || date < min)) || (max && (!date || date > max))) return;
+          row.getCell(4).value = target;
+          renamed++;
+          days.add(date);
+        });
+        if (!renamed) throw badRequest(`No records are named "${from}"${min || max ? ' in that period' : ''}`);
+        const output = Buffer.from(await workbook.xlsx.writeBuffer());
+        const backup = await saveBackup(current.data);
+        const result = await storage.write(WORKBOOK_KEY, output, {
+          ...(current.etag ? { onlyIfMatch: current.etag } : { onlyIfNew: true }),
+        });
+        if (!result.modified) continue;
+        dataCache = null;
+        return { renamed, days: days.size, backup };
+      }
+      throw new Error('The workbook changed repeatedly while renaming. Please retry.');
+    });
+  }
+
   async function listBackups() {
     const files = await storage.list(BACKUP_PREFIX);
     return files.map(file => file.key.slice(BACKUP_PREFIX.length))
@@ -255,7 +301,7 @@ function createWorkbookService({ storage, ExcelJS }) {
     await storage.write(DRAFT_KEY, Buffer.from(text));
   }
 
-  return { append, listBackups, readDraft, readWorkout, restore, saveDraft, saveBackup };
+  return { append, listBackups, readDraft, readWorkout, rename, restore, saveDraft, saveBackup };
 }
 
 module.exports = { createWorkbookService, WORKBOOK_KEY, BACKUP_PREFIX, DRAFT_KEY };

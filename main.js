@@ -15,7 +15,9 @@ setInterval(()=>{if((!document.hidden||dirty)&&Date.now()-lastSync>=(dirty||peer
 let from,was='home';
 addEventListener('pointerdown',e=>{from=(e.target.closest('button,.pane,.tile,.row')||e.target).getBoundingClientRect()},true);
 function grow(el,r){if(R||!el||!r)return;const t=el.getBoundingClientRect();if(!t.width||!t.height)return;
- el.animate([{transformOrigin:'0 0',transform:`translate(${r.left-t.left}px,${r.top-t.top}px) scale(${r.width/t.width},${Math.min(r.height/t.height,1.5)})`,opacity:.2},{transformOrigin:'0 0',transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.2,.9,.2,1)'})}
+ // while it grows out of the thing you pressed it sits on top of it, so it ignores the pointer until it has landed (otherwise a double-click lands on it, not on what you clicked)
+ const a=el.animate([{transformOrigin:'0 0',transform:`translate(${r.left-t.left}px,${r.top-t.top}px) scale(${r.width/t.width},${Math.min(r.height/t.height,1.5)})`,opacity:.2},{transformOrigin:'0 0',transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.2,.9,.2,1)'});
+ el.style.pointerEvents='none';a.onfinish=a.oncancel=()=>{el.style.pointerEvents=''}}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)grow($('.view.on'),b.getBoundingClientRect())});
 $('#todo').addEventListener('click',e=>{if(e.target.closest('[data-v]'))grow($('#tl'),from)});
 $('#list').addEventListener('click',()=>grow($('#chart'),from));
@@ -50,7 +52,7 @@ if(window.visualViewport){const vt=()=>BK.style.setProperty('--vt',visualViewpor
 function route(){
  const a=location.hash.slice(1),app=APPS[a]?a:'home';document.body.dataset.app=app;if(dlg.open)dlg.close();if(SHEET&&!sesBusy)closeSheet();
  if(was==='notes'&&app!=='notes'){const n=N.find(x=>x.id===nid);if(n&&!n.body.trim()){n.x=1;n.u=Date.now();dirty=true;keep()}nid=null}
- if(app==='home')$('.brand').innerHTML='<img src="/logo.svg" alt=""><span>Lift log</span>';scrollTo(0,0);
+ if(app==='home')$('.brand').innerHTML='<img src="/logo.svg" alt="">';scrollTo(0,0);
  if(app!=='home'){APPS[app]();grow($('.view.on'),from)}else{show('home');paintHome();grow($(`[data-card="${was}"]`),{left:0,top:0,width:innerWidth,height:innerHeight})}
  was=app;
 }
@@ -104,7 +106,6 @@ addEventListener('click',e=>{const b=e.target.closest?.('[data-act=addset],[data
 // error shake
 document.addEventListener('invalid',e=>shake(e.target),true);
 new MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1&&!n.closest('#pvw'))(n.matches('.note.bad')?[n]:n.querySelectorAll('.note.bad')).forEach(shake)}))).observe(document.body,{childList:true,subtree:true});
-$('#raw').addEventListener('blur',()=>shake($('#pvw .note.bad')));
 $('#go').addEventListener('click',()=>{if(!cur?.proj)shake($('#goal'))});
 // dropdown menus morph out of their field (mouse; phones keep the native picker)
 addEventListener('mousedown',e=>{if(!e.target.closest?.('.menu'))$('.menu')?.remove();const s=e.target.closest?.('select');if(!s||!matchMedia('(pointer:fine)').matches)return;e.preventDefault();
