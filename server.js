@@ -5,12 +5,15 @@ const path = require('node:path');
 const http = require('node:http');
 const https = require('node:https');
 const crypto = require('node:crypto');
+const { createRequire } = require('node:module');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 const zlib = require('node:zlib');
 const { promisify } = require('node:util');
-const ExcelJS = require('exceljs');
-const maxmind = require('maxmind');
+const dependencyRequire = createRequire(path.join(__dirname, 'dependencies', 'package.json'));
+const ExcelJS = dependencyRequire('exceljs');
+const maxmind = dependencyRequire('maxmind');
+const workoutApi = require('./windows/workout/api');
 
 const envFile = path.join(__dirname, '.env');
 if (fs.existsSync(envFile)) {
@@ -24,14 +27,28 @@ if (fs.existsSync(envFile)) {
 
 const HERE = __dirname;
 const XLSX = path.join(HERE, 'data', 'WKO_Consistent.xlsx');
-const HTML = path.join(HERE, 'lift-log.html');
+const HTML = path.join(HERE, 'windows', 'workout', 'index.html');
 const LOGIN_HTML = path.join(HERE, 'login.html');
 const BAK = path.join(HERE, 'data', 'backups');
 const ACCESS_LOG = path.join(HERE, 'data', 'Access_Log.xlsx');
 const TRUSTED_DEVICES = path.join(HERE, 'data', 'trusted-devices.json');
 const SESSION_DRAFT = path.join(HERE, 'data', 'session_draft.json');
+const SYNC_FILES = {
+  todos: path.join(HERE, 'data', 'todos.json'),
+  notes: path.join(HERE, 'data', 'notes.json'),
+  body: path.join(HERE, 'body.json'),
+  work: path.join(HERE, 'work.json'),
+};
 const PORT = 8765;
-const APPS_JS = path.join(HERE, 'modules', 'apps.js');
+const APP_SCRIPTS = new Map([
+  ['/apps.js', path.join(HERE, 'apps.js')],
+  ['/app-shell.js', path.join(HERE, 'app-shell.js')],
+  ['/main.js', path.join(HERE, 'main.js')],
+  ['/windows/todo/client.js', path.join(HERE, 'windows', 'todo', 'client.js')],
+  ['/windows/workout/client.js', path.join(HERE, 'windows', 'workout', 'client.js')],
+  ['/windows/notes/client.js', path.join(HERE, 'windows', 'notes', 'client.js')],
+  ['/windows/work/client.js', path.join(HERE, 'windows', 'work', 'client.js')],
+]);
 const SETTINGS_JSON = path.join(HERE, 'assets', 'settings.json');
 const LOGO_SVG = path.join(HERE, 'assets', 'logo.svg');
 let todoQueue = Promise.resolve();
@@ -543,8 +560,7 @@ async function syncDocs(data, client) {
   seen.set(String(client), now);
   for (const [id, time] of seen) if (now - time > 40000) seen.delete(id);
   const out = { peers: seen.size };
-  for (const kind of ['todos', 'notes', 'body']) {
-    const file = path.join(HERE, `${kind}.json`);
+  for (const [kind, file] of Object.entries(SYNC_FILES)) {
     let saved = [];
     try {
       saved = JSON.parse(await fs.promises.readFile(file, 'utf8'));
@@ -567,6 +583,18 @@ async function syncDocs(data, client) {
     }
   }
   return out;
+}
+
+function writeWorkout(operation) {
+  const resultPromise = writeQueue.then(operation).finally(() => { dataCache = null; });
+  writeQueue = resultPromise.catch(() => {});
+  return resultPromise;
+}
+
+function writeSessionDraft(operation) {
+  const resultPromise = draftQueue.then(operation);
+  draftQueue = resultPromise.catch(() => {});
+  return resultPromise;
 }
 
 const encoders = {
@@ -734,8 +762,8 @@ async function handleRequest(request, response) {
     } else if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/lift-log.html')) {
       await replyFile(HTML, 'text/html; charset=utf-8');
       details = 'website';
-    } else if (request.method === 'GET' && (url.pathname === '/apps.js' || url.pathname === '/modules/apps.js')) {
-      await replyFile(APPS_JS, 'text/javascript; charset=utf-8');
+    } else if (request.method === 'GET' && APP_SCRIPTS.has(url.pathname)) {
+      await replyFile(APP_SCRIPTS.get(url.pathname), 'text/javascript; charset=utf-8');
       details = 'website script';
     } else if (request.method === 'GET' && url.pathname === '/settings.json') {
       await replyFile(SETTINGS_JSON, 'application/json; charset=utf-8');
@@ -751,40 +779,28 @@ async function handleRequest(request, response) {
       details = 'app sync';
       if (Date.now() - lastSyncLog < DRAFT_LOG_MS) skipLog = true;
       else lastSyncLog = Date.now();
-    } else if (request.method === 'GET' && url.pathname === '/api/data') {
-      reply(200, await writeQueue.then(workoutData));
-      details = 'workout data';
-    } else if (request.method === 'GET' && url.pathname === '/api/backups') {
-      reply(200, await listBackups());
-      details = 'backup list';
-    } else if (request.method === 'GET' && url.pathname === '/api/session') {
-      reply(200, await draftQueue.then(readDraft));
-      details = 'session draft read';
-    } else if (request.method === 'POST' && (url.pathname === '/api/append' || url.pathname === '/api/restore' || url.pathname === '/api/logout')) {
+    } else if (request.method === 'POST' && url.pathname === '/api/logout') {
       const payload = await readJsonBody(request);
-      if (url.pathname === '/api/logout') {
-        if (auth.deviceId) await forgetDevice(auth.deviceId);
-        if (auth.sessionToken) sessions.delete(auth.sessionToken);
-        reply(200, { ok: true }, 'application/json; charset=utf-8', { 'Set-Cookie': clearAuthCookies() });
-        details = 'signed out; remembered device revoked if present';
-      } else {
-        const operation = () => url.pathname === '/api/append'
-          ? append(payload.rows)
-          : restore(payload.name);
-        const resultPromise = writeQueue.then(operation).finally(() => { dataCache = null; });
-        writeQueue = resultPromise.catch(() => {});
-        reply(200, await resultPromise);
-        details = url.pathname === '/api/append' ? 'workout data updated' : 'workbook restored';
-      }
-    } else if (request.method === 'POST' && url.pathname === '/api/session') {
-      const payload = await readJsonBody(request);
-      if (!payload || typeof payload !== 'object' || !('draft' in payload)) throw new Error('Missing draft');
-      const resultPromise = draftQueue.then(() => saveDraft(payload.draft));
-      draftQueue = resultPromise.catch(() => {});
-      await resultPromise;
-      reply(200, { ok: true });
-      details = payload.draft === null ? 'session draft cleared' : 'session draft saved';
-      if (payload.draft !== null) {
+      if (auth.deviceId) await forgetDevice(auth.deviceId);
+      if (auth.sessionToken) sessions.delete(auth.sessionToken);
+      reply(200, { ok: true }, 'application/json; charset=utf-8', { 'Set-Cookie': clearAuthCookies() });
+      details = 'signed out; remembered device revoked if present';
+    } else if (workoutApi.matches(request.method, url.pathname)) {
+      const result = await workoutApi.handle(request.method, url.pathname, {
+        request,
+        readJsonBody,
+        reply,
+        readWorkout: () => writeQueue.then(workoutData),
+        listBackups,
+        readDraft: () => draftQueue.then(readDraft),
+        writeWorkout,
+        writeDraft: writeSessionDraft,
+        append,
+        restore,
+        saveDraft,
+      });
+      details = result.details;
+      if (result.draftSaved) {
         if (Date.now() - lastDraftLog < DRAFT_LOG_MS) skipLog = true;
         else lastDraftLog = Date.now();
       }

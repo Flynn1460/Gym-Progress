@@ -7,7 +7,7 @@ body{min-height:100vh;min-height:100dvh;background:radial-gradient(900px 520px a
 header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 28px;height:78px}
 .brand{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;letter-spacing:-.02em;cursor:pointer;text-align:left}
 .brand img{width:34px;height:34px;filter:drop-shadow(0 5px 12px #07110a66)}
-/* one back arrow, pinned top-left above everything (sheets, dialogs, toasts). apps.js decides what it does; it is hidden on the home screen */
+/* one back arrow, pinned top-left above everything (sheets, dialogs, toasts). main.js decides what it does; it is hidden on the home screen */
 .back{position:fixed;z-index:1000;top:calc(17px + var(--vt,0px));left:28px;display:none;place-items:center;width:44px;height:44px;padding:0;border:1px solid #ffffff24;border-radius:50%;background:#10241ad6;background:color-mix(in srgb,var(--t2) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--ink);box-shadow:0 6px 20px #0006,inset 0 1px 0 #ffffff14;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}
 .back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
 .back:hover{border-color:#58e0b066;background:#1b3a2bdd}.back:hover svg{transform:translateX(-2px)}
@@ -278,6 +278,7 @@ body.lock{overflow:hidden}
  #ses.on{padding:0 14px 28px}
 }
 @media(max-width:380px){.xname{font-size:16px}.compact-summary{gap:9px}.bx span{font-size:20px}.sr{gap:6px}.dw{display:none}}
+/* landscape layout for Progress and Work (narrow list column on the left, graph fills the rest): see the end of the style block in app-shell.js */
 </style></head><body>
 <button class="back" id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
 <button class="lx-undo" id="lxUndo" type="button" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
@@ -290,7 +291,7 @@ body.lock{overflow:hidden}
 <div class="predict"><label>Target <input id="goal" type="number" step="any" min="0" placeholder="100"><span id="unit">kg</span></label><button id="go">Predict date</button><p id="out"></p></div>
 </section></main>
 <main id="up" class="view"><section class="pane"><h3>Paste workouts</h3>
-<textarea id="raw" spellcheck="false" placeholder="2/12/26&#10;Incline Smith Bench 90/4 80/7 5&#10;Dips 10 7 3"></textarea></section>
+<textarea id="raw" spellcheck="false" placeholder="2/12/26&#10;Incline Smith Bench 90/4 80/7 5&#10;Dips 10 7 3"></textarea><p class="sub">Pullups, chinups, dips and pushups: type only the extra weight (nothing for bodyweight, a minus for assisted). Your estimated bodyweight on that day is added when you save.</p></section>
 <section class="pane"><h3>Preview</h3><div id="pvw"></div><div class="btns"><button class="btn" id="add" disabled>Add to workbook</button></div><div id="res"></div>
 <h3>Backups</h3><div id="bks"></div></section></main>
 <main id="ses" class="view"><div id="sesRoot"></div></main>
@@ -428,7 +429,7 @@ $('#goal').onkeydown=e=>{if(e.key=='Enter')$('#go').click()};
 $('.range').onclick=e=>{
  const b=e.target.closest('[data-range]');if(!b)return;
  window.progressRange=b.dataset.range;
- $$('.range button').forEach(x=>x.classList.toggle('on',x===b));
+ e.currentTarget.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
  if(cur||bodyOn)draw();
 };
 // ---------- Upload ----------
@@ -454,22 +455,24 @@ function parse(txt){
   const sets=[];let w=0;st.forEach(s=>{const[a,b]=s.split('/');if(b!==undefined)w=+a;sets.push([w,+(b??a)])});
   if(!st.length){warns.push(at+`skipped "${ln}" (no sets)`);return}
   if(!tk.length||sets.some(x=>!(x[1]>0))){errs.push(at+`can't read "${ln}". Expected: Exercise weight/reps reps ...`);return}
-  const nm=tk.join(' '),runs=[];sets.forEach(([w,r])=>{const l=runs.at(-1);if(l&&l.w==w)l.r.push(r);else runs.push({w,r:[r]})});
-  cd.items.push({name:known.get(key(nm))||nm,isNew:!known.has(key(nm)),runs})});
+  const nm=canonName(tk.join(' ')),runs=[];sets.forEach(([w,r])=>{const l=runs.at(-1);if(l&&l.w==w)l.r.push(r);else runs.push({w,r:[r]})});
+  const bw=isBW(nm),est=bw?bwEst(cd.d):null;runs.forEach(u=>u.t=bw?bwTot(nm,u.w,cd.d):u.w); // u.w is what was typed, u.t is what gets saved
+  cd.items.push({name:known.get(key(nm))||nm,isNew:!known.has(key(nm)),runs,bw,est})});
  const out=[...days.values()].sort((a,b)=>a.d-b.d);if(!out.length&&!errs.length&&txt.trim())errs.push('No dates found. Start each day with a date like 2/12/26');
  return{days:out,errs,warns}}
+const runLabel=(it,u)=>!it.bw?(u.w?u.w+' kg':'bodyweight'):u.w?`${fNum(it.est,1)} ${u.w<0?'\u2212':'+'} ${Math.abs(u.w)} = ${fNum(u.t,1)} kg`:`bodyweight ${fNum(u.t,1)} kg`;
 function preview(){
  const {days,errs,warns}=parse($('#raw').value);plan=days;days.forEach(d=>d.type=ov[d.iso]||d.type||kwType(d.items.map(i=>i.name))||inferType(d.items));
  const rep=days.filter(d=>dset&&dset.has(d.d)).map(d=>d.d);
  $('#pvw').innerHTML=(errs.length?`<div class="note bad">${errs.map(esc).join('<br>')}</div>`:'')
   +(warns.length?`<div class="note warn">${warns.map(esc).join('<br>')}</div>`:'')
   +(rep.length?`<div class="note warn">${rep.length==1?'This day is':'These days are'} already in the workbook and will be replaced: ${rg(rep)}.</div>`:'')
-  +(days.length?days.map(d=>`<div class="day"><div class="dh"><b>${dstr(d.d)}</b><select data-d="${d.iso}" aria-label="Day type">${TYPES.map(t=>`<option${t==d.type?' selected':''}>${t}</option>`).join('')}</select></div>${d.items.map(it=>`<div class="ex"><div>${esc(it.name)}${it.isNew?'<i class="tag">new exercise</i>':''}</div><span>${it.runs.map(u=>`${u.w?u.w+' kg':'bodyweight'} × ${u.r.join(', ')}`).join(' · ')}</span></div>`).join('')}</div>`).join(''):errs.length?'':'<p class="sub">Paste workouts on the left to preview them here.</p>');
+  +(days.length?days.map(d=>`<div class="day"><div class="dh"><b>${dstr(d.d)}</b><select data-d="${d.iso}" aria-label="Day type">${TYPES.map(t=>`<option${t==d.type?' selected':''}>${t}</option>`).join('')}</select></div>${d.items.map(it=>`<div class="ex"><div>${esc(it.name)}${it.isNew?'<i class="tag">new exercise</i>':''}</div><span>${it.runs.map(u=>`${runLabel(it,u)} × ${u.r.join(', ')}`).join(' · ')}</span></div>`).join('')}</div>`).join(''):errs.length?'':'<p class="sub">Paste workouts on the left to preview them here.</p>');
  $('#add').disabled=!days.length||!!errs.length}
 $('#raw').oninput=preview;
 $('#pvw').onchange=e=>{const d=e.target.dataset.d;ov[d]=e.target.value;plan.find(x=>x.iso==d).type=e.target.value};
 $('#add').onclick=async()=>{const b=$('#add');b.disabled=true;b.innerHTML='<span class="shim">Adding...</span>';
- try{const res=await API('/api/append',{rows:plan.flatMap(d=>d.items.flatMap(it=>it.runs.map(u=>[d.iso,d.type,it.name,u.w,u.r])))}),rp=res.replaced.map(dn);
+ try{const res=await API('/api/append',{rows:plan.flatMap(d=>d.items.flatMap(it=>it.runs.map(u=>[d.iso,d.type,it.name,u.t,u.r])))}),rp=res.replaced.map(dn);
   await load();dissolve($('#raw'));$('#raw').value='';ov={};preview();
   $('#res').innerHTML=`<div class="note ok">Added ${res.days} day${res.days>1?'s':''} to the workbook. The previous version is saved in backups.</div>`+(rp.length?`<div class="note warn">Replaced existing records for ${rg(rp)}.</div>`:'');
   loadBackups();success();toast('Added to workbook')}catch(e){$('#res').innerHTML=`<div class="note bad">${esc(e.message)}</div>`;b.disabled=false}b.textContent='Add to workbook'};
@@ -496,7 +499,20 @@ const pad2=n=>String(n).padStart(2,'0');
 const dmy=n=>{const d=new Date(n*864e5);return`${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth()+1)}/${pad2(d.getUTCFullYear()%100)}`};
 const todayISO=()=>{const t=new Date();return`${t.getFullYear()}-${pad2(t.getMonth()+1)}-${pad2(t.getDate())}`};
 const r2=v=>Math.round(v*100)/100;
+// ----- bodyweight exercises -----
+// Any exercise whose name has pushup, pullup, chinup or dip in it is bodyweight work. In a session and in the Upload box you only type the EXTRA weight
+// (nothing or 0 = bodyweight, + = added, - = assisted). When it is saved, your estimated bodyweight on that day (bodyAt in windows/workout/client.js, or the first weight on record
+// for dates before the first weigh-in) is added on top, so the workbook holds the weight actually lifted. A leading "Weighted" is dropped from the name.
+const BW_RX=/\b(?:push[ -]?ups?|pull[ -]?ups?|chin[ -]?ups?|dips?)\b/i;
+const isBW=n=>BW_RX.test(String(n));
+const canonName=s=>{const n=String(s).trim().replace(/\s+/g,' ');return isBW(n)?n.replace(/^weighted[\s-]+/i,'').replace(/\s*\(weighted\)$/i,'').replace(/^./,c=>c.toUpperCase()):n};
+const bwEst=d=>{let b=bodyAt(d);if(b==null){const m=meas();b=m.length?m[0].w:null}return b};
+const bwTot=(n,extra,d)=>{if(!isBW(n))return extra;return Math.max(0,Math.round(((bwEst(d)||0)+(extra||0))*10)/10)};
+// saved total -> the extra part again (history is stored as totals); rounded to a quarter kilo so small changes to the weigh-in table don't show
+const bwExtra=(n,w,d)=>{if(!isBW(n)||!(w>0))return w;const b=bwEst(d);return b==null?w:Math.round((w-b)*4)/4};
 const fw=w=>w==null?'\u2013':w===0?'BW':(w<0?'\u2212':'')+Math.abs(w);
+const fwx=(n,w)=>isBW(n)&&w>0?'+'+w:fw(w);
+const bwNote=(x,s)=>{const d=dn(SES.date),e=s.w||0;return`Counts as bodyweight plus this: about ${fNum(bwEst(d),1)} kg on ${dmy(d)}${e?`, so ${fNum(bwTot(x.name,e,d),1)} kg in total`:''}.`};
 const pcs=p=>{const q=Math.round(p*10)/10;return(q>=0?'+':'\u2212')+Math.abs(q).toFixed(1)+'%'};
 let SES=null,SHEET=null,sesNote='',sesBusy=false,sesDirty=false,pushT=0,pushing=false,pushAgain=false,rq=0,openEx=0,dragEx=null;
 // history helpers (rows come from /api/data: {d: day number, t: day type, e: exercise, w: weight, r: [reps]})
@@ -512,7 +528,7 @@ function indexed(){
 const rowsFor=e=>indexed().byEx.get(e)||[];
 // lower-cased name -> the spelling used in the workbook
 const knownNames=()=>{if(!rows)return new Map();const h=indexed();return h.names||=new Map(rows.map(r=>[key(r.e),r.e]))};
-const setsOn=(e,d)=>rowsFor(e).filter(r=>r.d===d).flatMap(r=>r.r.map(x=>({w:r.w,r:x})));
+const setsOn=(e,d)=>rowsFor(e).filter(r=>r.d===d).flatMap(r=>r.r.map(x=>({w:bwExtra(e,r.w,d),t:r.w,r:x}))); // w: what you type for it (extra weight for bodyweight work), t: what was saved
 const lastDay=e=>rowsFor(e).reduce((m,r)=>r.d>m?r.d:m,-1);
 const isLoad=e=>{const rs=rowsFor(e);return!rs.length||rs.filter(r=>r.w>0).length*2>=rs.length};
 const bestOf=(e,load)=>{let b=null;for(const r of rowsFor(e))for(const x of r.r){const v=load?(r.w>0?e1rm(r.w,x):null):x;if(v!=null&&(!b||v>b.v||(v===b.v&&r.d>=b.d)))b={v,d:r.d}}return b};
@@ -552,7 +568,7 @@ addEventListener('visibilitychange',()=>{if(document.hidden&&sesDirty){clearTime
 addEventListener('pagehide',()=>{if(sesDirty){clearTimeout(pushT);push()}});
 addEventListener('online',()=>{if(sesDirty)push()});
 // ----- undo: deleting or restoring doesn't ask first; an Undo button appears top right until you change menu -----
-// (lx = lift log: these names are prefixed so they can't clash with anything in modules/apps.js)
+// (lx = lift log: these names are prefixed so they can't clash with anything in the app modules)
 const lxUndoStack=[];
 function lxUndoPaint(){
  const b=$('#lxUndo'),t=lxUndoStack.at(-1);
@@ -565,12 +581,12 @@ function lxUndoAdd(label,fn){
 }
 function lxUndoClear(){if(lxUndoStack.length){lxUndoStack.length=0;lxUndoPaint()}}
 $('#lxUndo').onclick=async()=>{const u=lxUndoStack.pop();lxUndoPaint();if(u)try{await u.fn()}catch(e){}};
-// leaving the app for Home (apps.js sets data-app on the body) also closes it
+// leaving the app for Home (main.js sets data-app on the body) also closes it
 new MutationObserver(lxUndoClear).observe(document.body,{attributes:true,attributeFilter:['data-app']});
 // ----- rename: double-click the name, type, Enter -----
 let lxNameTap={e:-1,t:0};
 function lxRename(raw){
- const ei=SHEET.ei,x=SES.ex[ei],nm=String(raw).trim().replace(/\s+/g,' '),err=$('#rerr');
+ const ei=SHEET.ei,x=SES.ex[ei],nm=canonName(raw),err=$('#rerr');
  if(!nm){err.textContent='Type a name first.';return}
  const name=knownNames().get(key(nm))||nm;
  if(name!==x.name){
@@ -605,14 +621,14 @@ function exCard(x,ei){
  const first=x.ss.findIndex(s=>!(s.r>0));
  const body=x.ss.map((s,si)=>{
   const g=refSet(x,si),ok=s.r>0;
-  const wb=`<button class="bx" data-act="w" data-e="${ei}" data-s="${si}" aria-label="Set ${si+1} weight"><span class="${s.w==null?'gh':''}">${fw(s.w)}${s.w==null||s.w===0?'':'<small>kg</small>'}</span></button>`;
+  const wb=`<button class="bx" data-act="w" data-e="${ei}" data-s="${si}" aria-label="Set ${si+1} weight"><span class="${s.w==null?'gh':''}">${fwx(x.name,s.w)}${s.w==null||s.w===0?'':'<small>kg</small>'}</span></button>`;
   const rb=`<button class="bx ${ok?'done':'gh'}${si===first?' next':''}" data-act="r" data-e="${ei}" data-s="${si}" aria-label="Set ${si+1} reps"><span>${ok?s.r:g?g.r:'\u2013'}<small>reps</small></span></button>`;
   return`<div class="sr${x.ss.length>3?' r4':''}"><span class="sn">${si+1}</span>${wb}<span class="mul">\u00d7</span>${rb}${si===3?`<button class="rm" data-act="delset" data-e="${ei}" data-s="${si}" aria-label="Remove set 4">\u2212</button>`:''}</div>`}).join('');
  const open=ei===openEx,compact=!open;
  let summary='';
  if(compact&&ei<openEx){
   // weight on top, reps underneath, one small column per set, no units
-  summary=`<div class="compact-summary">${x.ss.map((s,si)=>`<span class="cset" aria-label="Set ${si+1}: ${s.w==null?'no weight':s.w===0?'bodyweight':s.w+' kg'}, ${s.r>0?s.r+' reps':'not done'}"><b>${fw(s.w)}</b><i>${s.r>0?s.r:'\u2013'}</i></span>`).join('')}</div>`;
+  summary=`<div class="compact-summary">${x.ss.map((s,si)=>`<span class="cset" aria-label="Set ${si+1}: ${s.w==null?'no weight':s.w===0?'bodyweight':s.w+' kg'}, ${s.r>0?s.r+' reps':'not done'}"><b>${fwx(x.name,s.w)}</b><i>${s.r>0?s.r:'\u2013'}</i></span>`).join('')}</div>`;
  }
  // double-click (double-tap) the name of the open exercise to rename it; a click on a folded exercise's name opens it
  const name=`<button class="xname${compact?'':' static'}" data-act="name" data-e="${ei}" title="${compact?'Open exercise':'Double-click to rename'}">${esc(x.name)}</button>`;
@@ -624,8 +640,8 @@ function exCard(x,ei){
 // ----- 1RM and comparisons for the rep sheet -----
 function compare(x,si,w,r){
  const load=isLoad(x.name),f=(ww,rr)=>load?(ww>0?e1rm(ww,rr):null):rr;
- const rs=refSet(x,si),last=rs&&f(rs.w,rs.r)!=null?{v:f(rs.w,rs.r),d:x.refD}:null;
- return{load,cur:f(w,r),last,best:bestOf(x.name,load)};
+ const rs=refSet(x,si),tot=isBW(x.name)?bwTot(x.name,w,dn(SES.date)):w,last=rs&&f(rs.t,rs.r)!=null?{v:f(rs.t,rs.r),d:x.refD}:null;
+ return{load,cur:f(tot,r),last,best:bestOf(x.name,load)};
 }
 function cmpHtml(c){
  const nf=v=>c.load?v.toFixed(1)+' kg':v+' reps';
@@ -648,12 +664,13 @@ function sheetHtml(){
   const x=SES.ex[S.ei],s=x.ss[S.si],g=refSet(x,S.si),head=(sub)=>`<div class="grab"></div><div class="sh-h"><div><b>${esc(x.name)}</b><span>${sub}</span></div></div>`;
   if(S.kind=='w')return head(`Set ${S.si+1} \u00b7 weight`)
    +`<div class="win-w"><input id="win" class="win" type="text" inputmode="decimal" autocomplete="off" value="${s.w==null?'':s.w}" aria-label="Weight in kg"><span>kg</span></div>`
-   +`<p class="hint">${g?`Last time: ${fw(g.w)}${g.w===0?'':' kg'}`:'No history for this exercise yet'}</p>`
+   +`<p class="hint">${g?`Last time: ${fwx(x.name,g.w)}${g.w===0?'':' kg'}`:'No history for this exercise yet'}</p>`
+   +(isBW(x.name)?`<p class="hint" id="bwnote">${bwNote(x,s)}</p>`:'')
    +`<div class="stp">${[-5,-2.5,2.5,5].map(d=>`<button data-d="${d}">${d>0?'+':'\u2212'}${Math.abs(d)}</button>`).join('')}</div>`
    +`<div class="stp s2"><button data-sh="bw">Bodyweight</button><button data-sh="neg">\u00b1 Assisted</button></div>`
    +(S.si<x.ss.length-1?`<label class="ck"><input type="checkbox" id="wall"><span>Apply to the following sets</span></label>`:'')
    +`<div class="sh-f"><button class="btn good" data-sh="close">Done</button></div>`;
-  return head(`Set ${S.si+1} \u00b7 ${fw(s.w)}${s.w==null||s.w===0?'':' kg'}`)
+  return head(`Set ${S.si+1} \u00b7 ${fwx(x.name,s.w)}${s.w==null||s.w===0?'':' kg'}`)
    +`<div class="rbig" id="rnw">${rnHtml(false)}</div>`
    +`<input id="rs" class="rs" type="range" min="1" max="15" step="1" value="${Math.min(S.val,15)}" style="--p:calc(17px + (100% - 34px)*${(Math.min(S.val,15)-1)/14})" aria-label="Reps">`
    +`<div class="ticks">${[1,5,10,15].map(v=>`<span style="--f:${(v-1)/14}">${v}</span>`).join('')}</div>`
@@ -711,6 +728,7 @@ function setW(v){
  const x=SES.ex[SHEET.ei];v=r2(v);x.ss[SHEET.si].w=v;
  const all=$('#wall');if(all&&all.checked)x.ss.forEach((s,i)=>{if(i>SHEET.si)s.w=v});
  touch();renderSes();
+ const bn=$('#bwnote');if(bn)bn.textContent=bwNote(x,x.ss[SHEET.si]);
 }
 function addSet(ei){
  const x=SES.ex[ei];if(x.ss.length>=4)return;
@@ -718,7 +736,7 @@ function addSet(ei){
  x.ss.push({w:p?p.w:x.ss.at(-1).w,r:null});touch();renderSes();
 }
 function addEx(raw){
- const nm=String(raw).trim().replace(/\s+/g,' ');if(!nm)return;
+ const nm=canonName(raw);if(!nm)return;
  const name=knownNames().get(key(nm))||nm,dup=SES.ex.findIndex(x=>key(x.name)==key(name));
  if(dup<0){SES.ex.push(mkEx(name,lastDay(name)));openEx=SES.ex.length-1;touch()}
  closeSheet();
@@ -727,7 +745,7 @@ function addEx(raw){
 function sesRows(){
  const out=[];
  SES.ex.forEach(x=>{const runs=[];
-  x.ss.forEach(s=>{if(!(s.r>0))return;const w=s.w||0,l=runs.at(-1);if(l&&l.w===w)l.r.push(s.r);else runs.push({w,r:[s.r]})});
+  x.ss.forEach(s=>{if(!(s.r>0))return;const w=bwTot(x.name,s.w||0,dn(SES.date)),l=runs.at(-1);if(l&&l.w===w)l.r.push(s.r);else runs.push({w,r:[s.r]})});
   runs.forEach(u=>out.push([SES.date,SES.type,x.name.trim(),u.w,u.r]))});
  return out;
 }
@@ -884,9 +902,11 @@ $('#sheet').onclick=e=>{
 };
 // keep the sheet above the on-screen keyboard
 if(window.visualViewport){const kb=()=>$('#sheet').style.setProperty('--kb',Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop)+'px');visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb)}
+// body.gv is set while a graph window (Progress or Work) is on screen; the landscape layout in app-shell.js keys off it
+const gv=()=>document.body.classList.toggle('gv',!!document.querySelector('#prog.on,#work.on'));
 function setTab(v){
  if($('nav .on')?.dataset.v!==v)lxUndoClear();
- $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==v));
+ $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==v));gv();
  const b=$(`nav button[data-v=${v}]`),p=$('.pill');p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`;
  scrollTo(0,0);
  if(v=='dash'){if(rows)renderDash()}else if(v=='up'){preview();loadBackups().catch(()=>{})}else if(v=='ses')paintSes();else draw();
@@ -894,7 +914,7 @@ function setTab(v){
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.v)};
 let resizeFrame=0;
 addEventListener('resize',()=>{resizeFrame||=requestAnimationFrame(()=>{resizeFrame=0;const b=$('nav .on'),p=$('.pill');if(b.dataset.v=='prog')draw();p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`})});
-// the back arrow (#back) is wired in apps.js: it closes whatever is open, otherwise leaves the app for Home. Tabs have no history.
+// the back arrow (#back) is wired in main.js: it closes whatever is open, otherwise leaves the app for Home. Tabs have no history.
 
 </script><script>
 fetch('/settings.json').then(r=>r.ok?r.json():null).then(s=>{
@@ -907,4 +927,5 @@ fetch('/settings.json').then(r=>r.ok?r.json():null).then(s=>{
  if(c.warning)r.setProperty('--amber',c.warning);
  if(s.fonts?.primary)document.body.style.fontFamily=`"${s.fonts.primary}", "Segoe UI", system-ui, sans-serif`;
 }).catch(()=>{});
-</script><script src="/modules/apps.js"></script></body></html>
+</script>
+<script src="/apps.js"></script></body></html>

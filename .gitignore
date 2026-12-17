@@ -1,8 +1,6 @@
-node_modules/
-data/todos.json*
-data/notes.json*
-data/body.json*
+**/node_modules/
 body.json*
+work.json*
 dist/
 .netlify/
 data/Access_Log*
@@ -14,6 +12,4 @@ data/backups/
 *.mmdb
 data/session_draft.json*
 data/WKO_Consistent.xlsx
-/todos.json*
-/notes.json*
 ._saving.xlsx
