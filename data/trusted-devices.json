@@ -1,0 +1,23 @@
+[
+  {
+    "id": "a0e83cdd-d56a-41db-8ec9-22eaa35ab979",
+    "tokenHash": "189077f7afc54248d1c8f5c038bbc2a2d78161f39d25c8968b28137c5608cbed",
+    "addedAt": "2026-12-12T10:46:07.915Z",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 OPR/141.0.0.0",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "7104f176-6f39-46f4-a6bf-7fef6b7e2804",
+    "tokenHash": "2b1180aeab7cb636d0b6271e33557e2b1698f098590efccb73e4ef264fb717a9",
+    "addedAt": "2026-12-12T10:47:12.099Z",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.150.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "09e75bd4-3486-439e-9cae-fe526a7ba6d1",
+    "tokenHash": "3697d53a3526dba331b48a62ee90a8115f673a979e4a55188556b237d6803d78",
+    "addedAt": "2026-12-12T10:48:32.435Z",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.150.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36",
+    "ip": "127.0.0.1"
+  }
+]

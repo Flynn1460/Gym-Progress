@@ -3,13 +3,8 @@ body.json*
 work.json*
 dist/
 .netlify/
-data/Access_Log*
-data/trusted-devices.json*
-data/backups/
 .env
 *.key
 *.pem
 *.mmdb
-data/session_draft.json*
-data/WKO_Consistent.xlsx
 ._saving.xlsx
