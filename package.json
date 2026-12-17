@@ -1,0 +1,9 @@
+{
+  "name": "gym-progress",
+  "private": true,
+  "description": "Root wrapper: the app's libraries live in the dependencies folder",
+  "scripts": {
+    "postinstall": "npm --prefix dependencies install",
+    "start": "npm --prefix dependencies start"
+  }
+}
