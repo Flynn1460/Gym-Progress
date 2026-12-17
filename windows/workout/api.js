@@ -37,7 +37,9 @@ async function handle(method, pathname, context) {
     return { details: 'workbook restored' };
   }
   if (!payload || typeof payload !== 'object' || !('draft' in payload)) {
-    throw new Error('Missing draft');
+    const error = new Error('Missing draft');
+    error.status = 400;
+    throw error;
   }
   await context.writeDraft(() => context.saveDraft(payload.draft));
   context.reply(200, { ok: true });

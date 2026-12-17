@@ -5,15 +5,16 @@ const path = require('node:path');
 const http = require('node:http');
 const https = require('node:https');
 const crypto = require('node:crypto');
-const { createRequire } = require('node:module');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 const zlib = require('node:zlib');
 const { promisify } = require('node:util');
-const dependencyRequire = createRequire(path.join(__dirname, 'dependencies', 'package.json'));
-const ExcelJS = dependencyRequire('exceljs');
-const maxmind = dependencyRequire('maxmind');
+const ExcelJS = require('exceljs');
+const maxmind = require('maxmind');
 const workoutApi = require('./windows/workout/api');
+const { createLocalStorage } = require('./src/storage.cjs');
+const { createWorkbookService } = require('./src/workbook-service.cjs');
+const { createSyncService } = require('./src/sync-service.cjs');
 
 const envFile = path.join(__dirname, '.env');
 if (fs.existsSync(envFile)) {
@@ -26,19 +27,11 @@ if (fs.existsSync(envFile)) {
 }
 
 const HERE = __dirname;
-const XLSX = path.join(HERE, 'data', 'WKO_Consistent.xlsx');
+const XLSX = 'data/WKO_Consistent.xlsx';
 const HTML = path.join(HERE, 'windows', 'workout', 'index.html');
 const LOGIN_HTML = path.join(HERE, 'login.html');
-const BAK = path.join(HERE, 'data', 'backups');
-const ACCESS_LOG = path.join(HERE, 'data', 'Access_Log.xlsx');
-const TRUSTED_DEVICES = path.join(HERE, 'data', 'trusted-devices.json');
-const SESSION_DRAFT = path.join(HERE, 'data', 'session_draft.json');
-const SYNC_FILES = {
-  todos: path.join(HERE, 'data', 'todos.json'),
-  notes: path.join(HERE, 'data', 'notes.json'),
-  body: path.join(HERE, 'body.json'),
-  work: path.join(HERE, 'work.json'),
-};
+const ACCESS_LOG = 'data/Access_Log.xlsx';
+const TRUSTED_DEVICES = 'data/trusted-devices.json';
 const PORT = 8765;
 const APP_SCRIPTS = new Map([
   ['/apps.js', path.join(HERE, 'apps.js')],
@@ -51,6 +44,9 @@ const APP_SCRIPTS = new Map([
 ]);
 const SETTINGS_JSON = path.join(HERE, 'assets', 'settings.json');
 const LOGO_SVG = path.join(HERE, 'assets', 'logo.svg');
+const storage = createLocalStorage(HERE);
+const workbookService = createWorkbookService({ storage, ExcelJS });
+const syncService = createSyncService({ storage });
 let todoQueue = Promise.resolve();
 const PASSWORD = process.env.LIFT_LOG_PASSWORD;
 const TLS_CERT_FILE = process.env.TLS_CERT_FILE;
@@ -135,10 +131,8 @@ function authFor(request) {
 }
 
 async function saveTrustedDevices() {
-  const tmp = `${TRUSTED_DEVICES}.tmp`;
   const data = [...trustedDevices.values()];
-  await fs.promises.writeFile(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
-  await fs.promises.rename(tmp, TRUSTED_DEVICES);
+  await storage.write(TRUSTED_DEVICES, Buffer.from(JSON.stringify(data, null, 2)));
 }
 
 function rememberDevice(details) {
@@ -212,7 +206,6 @@ async function fileVersion(file) {
 }
 
 // The log stays in memory between writes; it is only re-read if the file changed on disk.
-let accessBook = null; // { workbook, version }
 let accessBatch = null; // rows waiting for the next write
 
 function addAccessSheet(workbook) {
@@ -227,34 +220,38 @@ function addAccessSheet(workbook) {
   return sheet;
 }
 
-async function openAccessLog() {
-  const version = await fileVersion(ACCESS_LOG);
-  if (accessBook && accessBook.version === version) return accessBook.workbook;
-  const workbook = new ExcelJS.Workbook();
-  if (version !== null) await workbook.xlsx.readFile(ACCESS_LOG);
-  accessBook = { workbook, version };
-  return workbook;
-}
-
 async function flushAccessLog(rows) {
   try {
-    let workbook = await openAccessLog();
-    let sheet = workbook.getWorksheet('Access Log') || addAccessSheet(workbook);
-    if (sheet.rowCount > ACCESS_LOG_MAX_ROWS) {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      await fs.promises.rename(ACCESS_LOG, ACCESS_LOG.replace(/\.xlsx$/, `_${stamp}.xlsx`));
-      workbook = new ExcelJS.Workbook();
-      sheet = addAccessSheet(workbook);
-      accessBook = { workbook, version: null };
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const current = await storage.readWithMetadata(ACCESS_LOG);
+      let workbook = new ExcelJS.Workbook();
+      if (current) await workbook.xlsx.load(current.data);
+      let sheet = workbook.getWorksheet('Access Log') || addAccessSheet(workbook);
+      if (sheet.rowCount > ACCESS_LOG_MAX_ROWS) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        let archive = `data/Access_Log_${stamp}.xlsx`;
+        let archived = await storage.write(archive, current.data, { onlyIfNew: true });
+        if (!archived.modified) {
+          archive = `data/Access_Log_${stamp}-${crypto.randomUUID()}.xlsx`;
+          archived = await storage.write(archive, current.data, { onlyIfNew: true });
+        }
+        if (!archived.modified) throw new Error('Could not archive access log before rotation');
+        workbook = new ExcelJS.Workbook();
+        sheet = addAccessSheet(workbook);
+      }
+      for (const row of rows) sheet.addRow(row);
+      const data = Buffer.from(await workbook.xlsx.writeBuffer({
+        zip: { compression: 'DEFLATE', compressionOptions: { level: 1 } },
+      }));
+      const result = await storage.write(ACCESS_LOG, data, {
+        ...(current ? { onlyIfMatch: current.etag } : { onlyIfNew: true }),
+      });
+      if (result.modified) {
+        return;
+      }
     }
-    for (const row of rows) sheet.addRow(row);
-    // Write beside the log, then swap it in, so an interrupted write can't corrupt it.
-    const tmp = `${ACCESS_LOG}.tmp`;
-    await workbook.xlsx.writeFile(tmp, { zip: { compression: 'DEFLATE', compressionOptions: { level: 1 } } });
-    await fs.promises.rename(tmp, ACCESS_LOG);
-    accessBook.version = await fileVersion(ACCESS_LOG);
+    throw new Error('Access log changed repeatedly while saving');
   } catch (error) {
-    accessBook = null; // forget rows that never reached the disk
     throw error;
   }
 }
@@ -316,59 +313,8 @@ async function readJsonBody(request) {
   return JSON.parse(data || '{}');
 }
 
-function iso(value) {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString().slice(0, 10);
-  }
-  if (typeof value === 'string' && /^\d{4}-\d\d-\d\d/.test(value)) {
-    return value.slice(0, 10);
-  }
-  return null;
-}
-
-function cellValue(value) {
-  if (value && typeof value === 'object' && 'result' in value) {
-    return value.result;
-  }
-  return value;
-}
-
-async function readRows() {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.readFile(XLSX);
-  const sheet = workbook.worksheets[0];
-  const out = [];
-  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-    if (rowNumber < 2) return;
-    const date = iso(cellValue(row.getCell(1).value));
-    const exercise = cellValue(row.getCell(4).value);
-    if (!date || exercise == null) return;
-    const reps = [];
-    for (let col = 6; col <= row.cellCount; col++) {
-      const value = cellValue(row.getCell(col).value);
-      if (value != null) reps.push(value);
-    }
-    out.push([
-      date,
-      cellValue(row.getCell(2).value),
-      exercise,
-      cellValue(row.getCell(5).value) || 0,
-      reps,
-    ]);
-  });
-  return out;
-}
-
-// Parsing the workbook is slow, so keep the JSON until the file changes.
-let dataCache = null; // { version, body: Promise<Buffer> }
 async function workoutData() {
-  const version = await fileVersion(XLSX);
-  if (!dataCache || dataCache.version !== version) {
-    const entry = { version, body: readRows().then(rows => Buffer.from(JSON.stringify(rows))) };
-    entry.body.catch(() => { if (dataCache === entry) dataCache = null; });
-    dataCache = entry;
-  }
-  return dataCache.body;
+  return workbookService.readWorkout();
 }
 
 const fileCache = new Map(); // path -> { version, body, etag }
@@ -383,210 +329,18 @@ async function staticFile(file) {
   return entry;
 }
 
-async function backup(tag = '') {
-  await fs.promises.mkdir(BAK, { recursive: true });
-  const stamp = new Date();
-  const pad = value => String(value).padStart(2, '0');
-  const name = `WKO_Consistent_${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())}_${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}${tag}.xlsx`;
-  await fs.promises.copyFile(XLSX, path.join(BAK, name));
-  return name;
-}
-
-function columnLetter(column) {
-  let result = '';
-  while (column > 0) {
-    const remainder = (column - 1) % 26;
-    result = String.fromCharCode(65 + remainder) + result;
-    column = Math.floor((column - 1) / 26);
-  }
-  return result;
-}
-
-async function append(rows) {
-  if (!Array.isArray(rows)) throw new Error('Rows must be an array');
-  const byDay = new Map();
-  for (const row of rows) {
-    if (!Array.isArray(row) || row.length !== 5) throw new Error(`Bad row: ${JSON.stringify(row)}`);
-    const [date, type, exercise, weight, reps] = row;
-    if (
-      typeof date !== 'string' ||
-      !/^\d{4}-\d\d-\d\d$/.test(date) ||
-      !exercise ||
-      !Array.isArray(reps) ||
-      reps.length === 0 ||
-      !reps.every(value => typeof value === 'number' && value > 0) ||
-      typeof weight !== 'number'
-    ) {
-      throw new Error(`Bad row: ${JSON.stringify(row)}`);
-    }
-    const parsedDate = new Date(`${date}T00:00:00Z`);
-    if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
-      throw new Error(`Bad row: ${JSON.stringify(row)}`);
-    }
-    if (!byDay.has(date)) byDay.set(date, []);
-    byDay.get(date).push([type, exercise, weight, reps]);
-  }
-  if (!byDay.size) throw new Error('No rows to add');
-
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.readFile(XLSX);
-  const sheet = workbook.worksheets[0];
-  const oldColumns = Math.max(sheet.columnCount, 1);
-  const maxSets = Math.max(...[...byDay.values()].flatMap(items => items.map(item => item[3].length)));
-  const columns = Math.max(oldColumns, 5 + maxSets);
-  const headerStyle = JSON.parse(JSON.stringify(sheet.getCell(1, oldColumns).style));
-  const templateStyles = Array.from({ length: columns }, (_, index) =>
-    JSON.parse(JSON.stringify(sheet.getCell(2, Math.min(index + 1, oldColumns)).style)));
-
-  for (let col = oldColumns + 1; col <= columns; col++) {
-    const header = sheet.getCell(1, col);
-    header.value = col - 5;
-    header.style = JSON.parse(JSON.stringify(headerStyle));
-  }
-  const replaced = new Set();
-  for (let rowNumber = sheet.rowCount; rowNumber >= 2; rowNumber--) {
-    if (byDay.has(iso(cellValue(sheet.getCell(rowNumber, 1).value)))) {
-      replaced.add(iso(cellValue(sheet.getCell(rowNumber, 1).value)));
-      sheet.spliceRows(rowNumber, 1);
-    }
-  }
-
-  for (const date of [...byDay.keys()].sort()) {
-    let position = 2;
-    for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber++) {
-      const existing = iso(cellValue(sheet.getCell(rowNumber, 1).value));
-      if (existing && existing <= date) position = rowNumber + 1;
-    }
-    const items = byDay.get(date);
-    sheet.spliceRows(position, 0, ...items.map(() => []));
-    let exerciseNumber = 0;
-    let previousExercise = null;
-    items.forEach(([type, exercise, weight, reps], index) => {
-      if (exercise !== previousExercise) {
-        exerciseNumber++;
-        previousExercise = exercise;
-      }
-      const values = [new Date(`${date}T00:00:00Z`), type, exerciseNumber, exercise, weight, ...reps];
-      const row = sheet.getRow(position + index);
-      for (let col = 1; col <= columns; col++) {
-        const cell = row.getCell(col);
-        cell.value = col <= values.length ? values[col - 1] : null;
-        cell.style = JSON.parse(JSON.stringify(templateStyles[col - 1]));
-      }
-    });
-  }
-
-  if (sheet.autoFilter) {
-    sheet.autoFilter = `A1:${columnLetter(columns)}${sheet.rowCount}`;
-  }
-  const tempFile = path.join(HERE, '._saving.xlsx');
-  await workbook.xlsx.writeFile(tempFile);
-  const backupName = await backup();
-  try {
-    await fs.promises.rename(tempFile, XLSX);
-  } catch (error) {
-    if (fs.existsSync(tempFile)) await fs.promises.unlink(tempFile);
-    if (error.code === 'EPERM' || error.code === 'EACCES' || error.code === 'EBUSY') {
-      throw new Error('Could not write the workbook. Close it in Excel and try again.');
-    }
-    throw error;
-  }
-  return { replaced: [...replaced].sort(), backup: backupName, days: byDay.size };
-}
-
-async function listBackups() {
-  let files = [];
-  try {
-    files = await fs.promises.readdir(BAK);
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
-  return files.filter(name => name.endsWith('.xlsx')).sort().reverse().map(name => {
-    const match = name.match(/_(\d{4}-\d\d-\d\d)_(\d\d)(\d\d)(\d\d)/);
-    return { name, time: match ? `${match[1]}T${match[2]}:${match[3]}:${match[4]}` : '' };
-  });
-}
-
-async function restore(name) {
-  const backups = await listBackups();
-  if (!backups.some(item => item.name === name)) throw new Error('Unknown backup');
-  const tempFile = path.join(HERE, '._saving.xlsx');
-  await fs.promises.copyFile(path.join(BAK, name), tempFile);
-  const before = await backup('_before-restore');
-  try {
-    await fs.promises.rename(tempFile, XLSX);
-  } catch (error) {
-    if (fs.existsSync(tempFile)) await fs.promises.unlink(tempFile);
-    if (error.code === 'EPERM' || error.code === 'EACCES' || error.code === 'EBUSY') {
-      throw new Error('Could not write the workbook. Close it in Excel and try again.');
-    }
-    throw error;
-  }
-  return { restored: name, backup: before };
-}
-
-// The Session tab keeps the workout in progress here until it is finished, so a reload or a second device doesn't lose it.
-async function readDraft() {
-  try {
-    return JSON.parse(await fs.promises.readFile(SESSION_DRAFT, 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT') return null;
-    if (error instanceof SyntaxError) {
-      console.warn(`${path.basename(SESSION_DRAFT)} is not valid JSON and was ignored.`);
-      return null;
-    }
-    throw error;
-  }
-}
-
-async function saveDraft(draft) {
-  if (draft === null) {
-    await fs.promises.rm(SESSION_DRAFT, { force: true });
-    return;
-  }
-  if (typeof draft !== 'object' || Array.isArray(draft)) throw new Error('Draft must be an object');
-  const text = JSON.stringify(draft);
-  if (text.length > 200 * 1024) throw new Error('Draft is too large');
-  const tmp = `${SESSION_DRAFT}.tmp`;
-  await fs.promises.writeFile(tmp, text, { mode: 0o600 });
-  await fs.promises.rename(tmp, SESSION_DRAFT);
-}
+const append = workbookService.append;
+const listBackups = workbookService.listBackups;
+const restore = workbookService.restore;
+const readDraft = workbookService.readDraft;
+const saveDraft = workbookService.saveDraft;
+const { syncDocs } = syncService;
 
 // Merges by id, newest change wins. Also counts devices seen in the last 40 seconds.
-const seen = new Map();
 let lastSyncLog = 0;
-async function syncDocs(data, client) {
-  const now = Date.now();
-  seen.set(String(client), now);
-  for (const [id, time] of seen) if (now - time > 40000) seen.delete(id);
-  const out = { peers: seen.size };
-  for (const [kind, file] of Object.entries(SYNC_FILES)) {
-    let saved = [];
-    try {
-      saved = JSON.parse(await fs.promises.readFile(file, 'utf8'));
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
-    const byId = new Map(saved.map(item => [item.id, item]));
-    const incoming = Array.isArray(data?.[kind]) ? data[kind] : [];
-    let changed = false;
-    for (const item of incoming) {
-      if (item && typeof item.id === 'string' && !(byId.get(item.id)?.u > item.u)) {
-        if (JSON.stringify(byId.get(item.id)) !== JSON.stringify(item)) changed = true;
-        byId.set(item.id, item);
-      }
-    }
-    out[kind] = [...byId.values()];
-    if (changed) {
-      await fs.promises.writeFile(`${file}.tmp`, JSON.stringify(out[kind]), { mode: 0o600 });
-      await fs.promises.rename(`${file}.tmp`, file);
-    }
-  }
-  return out;
-}
 
 function writeWorkout(operation) {
-  const resultPromise = writeQueue.then(operation).finally(() => { dataCache = null; });
+  const resultPromise = writeQueue.then(operation);
   writeQueue = resultPromise.catch(() => {});
   return resultPromise;
 }
@@ -838,7 +592,7 @@ async function handleRequest(request, response) {
 }
 
 async function start() {
-  if (!fs.existsSync(XLSX)) throw new Error(`Cannot find ${path.basename(XLSX)} next to server.js`);
+  if (!await storage.exists(XLSX)) throw new Error(`Cannot find ${path.basename(XLSX)} next to server.js`);
   if (!fs.existsSync(LOGIN_HTML)) throw new Error(`Cannot find ${path.basename(LOGIN_HTML)} next to server.js`);
   if (Boolean(TLS_CERT_FILE) !== Boolean(TLS_KEY_FILE)) {
     throw new Error('Set both TLS_CERT_FILE and TLS_KEY_FILE to enable HTTPS.');
@@ -853,16 +607,15 @@ async function start() {
   } else {
     console.warn('Country logging is Unknown unless GEOIP_DB_PATH points to a local MaxMind country database.');
   }
-  try {
-    const records = JSON.parse(await fs.promises.readFile(TRUSTED_DEVICES, 'utf8'));
+  const trustedData = await storage.read(TRUSTED_DEVICES);
+  if (trustedData !== null) {
+    const records = JSON.parse(trustedData.toString('utf8'));
     if (!Array.isArray(records)) throw new Error('trusted-devices.json must contain an array');
     for (const record of records) {
       if (record && typeof record.tokenHash === 'string' && typeof record.id === 'string') {
         trustedDevices.set(record.tokenHash, record);
       }
     }
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
   }
 
   const server = TLS_ENABLED

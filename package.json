@@ -3,11 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "description": "Local workout log dashboard and Excel workbook editor",
-  "main": "../server.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node ../server.js"
+    "start": "node server.js",
+    "test": "node --test",
+    "migrate:netlify": "node scripts/migrate-to-netlify.mjs"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.13",
     "exceljs": "^4.4.0",
     "maxmind": "^4.3.22"
   }
