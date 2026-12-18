@@ -16,7 +16,7 @@ The root `apps.js` loader starts the shared shell, the window clients, and then 
 
 - `todo/client.js`: To-do UI and interactions. Sync uses the shared `/api/sync` API.
 - `notes/client.js`: Notes UI and interactions (titles, bold, italic, underline, the format tray, and the `/wko-upload ** ... **` and `/wko-backups` commands that replaced the Upload tab). Commands are shaded dark teal in the editor, warnings under them dark yellow and problems dark red (live editor only, nothing is saved in the note). Sync uses the shared `/api/sync` API.
-- `work/client.js`: Work Tracker UI and interactions. Sync uses the shared `/api/sync` API.
+- `work/client.js`: Work Tracker UI and interactions, and the Work card on Home (its graph, totals and averages). Entries are one per day, stored as decimal hours. "Log entry" opens a table of days (yesterday first, Enter adds the day before, Finish saves them all) with hour and minute boxes. When both series are shown they share one graph scale. Sync uses the shared `/api/sync` API.
 - `workout/index.html`: Workout page and workout tabs (Dashboard, Progress, Session). In a session, holding an exercise name opens a menu with Change name and Add note (the note shows in blue beside the name and is remembered per exercise in the browser).
 - `workout/client.js`: Workout calendar, measurements, exercise renaming everywhere (hold a name in Progress, or double-click it), the "same exercise?" warning, and related client behavior.
 - `workout/api.js`: Workout-specific data, backup, and session API dispatch.
