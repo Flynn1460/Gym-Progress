@@ -15,10 +15,10 @@ The root `apps.js` loader starts the shared shell, the window clients, and then 
 ## Window folders
 
 - `todo/client.js`: To-do UI and interactions. Sync uses the shared `/api/sync` API.
-- `notes/client.js`: Notes UI and interactions (titles, bold, italic, underline, the format tray, and the `/wko-upload ** ... **` and `/wko-backups` commands that replaced the Upload tab). Sync uses the shared `/api/sync` API.
+- `notes/client.js`: Notes UI and interactions (titles, bold, italic, underline, the format tray, and the `/wko-upload ** ... **` and `/wko-backups` commands that replaced the Upload tab). Commands are shaded dark teal in the editor, warnings under them dark yellow and problems dark red (live editor only, nothing is saved in the note). Sync uses the shared `/api/sync` API.
 - `work/client.js`: Work Tracker UI and interactions. Sync uses the shared `/api/sync` API.
-- `workout/index.html`: Workout page and workout tabs (Dashboard, Progress, Session).
-- `workout/client.js`: Workout calendar, measurements, exercise renaming (double-click a name), the "same exercise?" warning, and related client behavior.
+- `workout/index.html`: Workout page and workout tabs (Dashboard, Progress, Session). In a session, holding an exercise name opens a menu with Change name and Add note (the note shows in blue beside the name and is remembered per exercise in the browser).
+- `workout/client.js`: Workout calendar, measurements, exercise renaming everywhere (hold a name in Progress, or double-click it), the "same exercise?" warning, and related client behavior.
 - `workout/api.js`: Workout-specific data, backup, and session API dispatch.
 
 For a window-specific change, include that window's folder and the shared root files above. Include `assets/` or `data/` only if the change depends on those files. Home is in `main.js`, not a window folder.

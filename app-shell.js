@@ -4,6 +4,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 body:not([data-app=workout]) nav{display:none}
 body:not([data-app=home]) header .brand{visibility:hidden}
 header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:left;cursor:pointer;justify-self:start}
+.brand .ver{font-size:13px;font-weight:600;letter-spacing:0;color:var(--mute);font-variant-numeric:tabular-nums}
 #home.on,#todo.on{display:grid;gap:16px;max-width:980px;margin:0 auto;padding:8px 16px 40px;align-content:start}
 #home.on{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 #grid .s12{grid-column:span 12}.cal{cursor:pointer}.pane h2 button,.lk{border:0;background:none;color:var(--sky);font:inherit;cursor:pointer}
@@ -50,8 +51,14 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 .sl{display:block;width:100%;height:36px}
 #notes.on{display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto;padding:8px 16px 90px}
 .ng{border-radius:14px;overflow:hidden;margin:6px 0 14px}.nr{display:block;width:100%;text-align:left;padding:12px 16px;border:0;border-bottom:1px solid #ffffff14;background:var(--t1);color:var(--ink);font:inherit;cursor:pointer}.nr small{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#nt{position:relative;width:100%;height:calc(100dvh - 180px);overflow-y:auto;-webkit-overflow-scrolling:touch;outline:0;background:none;color:var(--ink);font:inherit;font-size:17px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;caret-color:var(--mint)}
+#nt{position:relative;width:calc(100% + 20px);margin:0 -10px;padding:0 10px;height:calc(100dvh - 180px);overflow-y:auto;-webkit-overflow-scrolling:touch;outline:0;background:none;color:var(--ink);font:inherit;font-size:17px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;caret-color:var(--mint)}
 #nt[data-empty]::before{content:attr(data-ph);position:absolute;color:var(--mute);pointer-events:none}
+/* commands in a note: the lines of a /command are shaded dark teal, a warning under it dark yellow, a problem dark red (the room for the shading is the 10px of padding on #nt) */
+#nt .cx{margin:0 -10px;padding:1px 10px 1px 7px;border-left:3px solid var(--cxb)}
+#nt .cx-s{border-top-left-radius:8px;border-top-right-radius:8px}#nt .cx-e{border-bottom-left-radius:8px;border-bottom-right-radius:8px}
+#nt .cx-cmd{--cxb:#58e0b0;background:#12342c;color:#d6f5e9}
+#nt .cx-warn{--cxb:#f2cf3d;background:#3a3210;color:#f6dc63}
+#nt .cx-err{--cxb:#ff7b72;background:#3d1b1d;color:#ff9a92}
 #nt h1{font-size:28px;line-height:1.25;letter-spacing:-.03em;font-weight:700;padding-bottom:2px}#nt b{font-weight:700}
 /* format tray: top right, level with the back arrow. Phones: the 3-line button opens it as a floating window. */
 #nfmt{position:fixed;z-index:60;top:calc(17px + var(--vt,0px));right:28px;display:flex;align-items:center;gap:8px}#nfmt[hidden],body:not([data-app=notes]) #nfmt{display:none}
@@ -70,6 +77,8 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 .wko-card .wh{display:block;font-size:17px;letter-spacing:-.02em}.wko-card p{margin:6px 0;font-size:13px;color:var(--mute)}
 .wko-card ul{list-style:none;margin:8px 0;display:grid;gap:4px;font-size:14px}.wko-card .note{margin:8px 0 0}.wko-card .btns{margin-top:12px;justify-content:flex-end}
 .wko-card .btn.good{background:linear-gradient(135deg,#52e38f,#25b866);color:#04210f}
+.wko-card .note.warn{background:#3a3210;color:#f6dc63;border-left:3px solid #f2cf3d}
+.wko-card .note.bad{background:#3d1b1d;color:#ff9a92;border-left:3px solid #ff7b72}
 @media(max-width:800px){
  #nfmt{top:calc(12px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right))}
  .nfm-tray{position:fixed;top:calc(66px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right));height:auto;padding:8px;gap:4px;border-radius:20px;background:var(--t2);box-shadow:0 14px 40px #000a}
@@ -143,7 +152,9 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 }
 </style>`);
 document.body.insertAdjacentHTML('beforeend','<main id="home" class="view"></main><main id="todo" class="view"></main><main id="notes" class="view"></main><main id="work" class="view"><aside id="wlist"></aside><section class="stage"><div class="head"><div><h2>Work tracker</h2><p id="wmeta"></p></div><div id="wstats"></div></div><div class="ctrls"><div class="range" id="wrange" aria-label="Work time range"><button type="button" data-range="1m">1 Month</button><button type="button" data-range="3m">3 Months</button><button type="button" data-range="all" class="on">All Time</button></div><div class="range" id="wview" aria-label="Graph type"><button type="button" data-view="day" class="on" aria-pressed="true">Daily</button><button type="button" data-view="total" aria-pressed="false">Running total</button></div></div><div id="wchart"></div></section></main><dialog id="dlg"></dialog>');
-document.querySelector('header .brand').outerHTML='<button class="brand" type="button" aria-label="Home"><img src="/logo.svg" alt=""></button>';
+// the teddy bear with the version number beside it (main.js puts the same markup back whenever Home is shown)
+const APP_VERSION='V2.3',BRAND_HTML=`<img src="/logo.svg" alt=""><span class="ver">${APP_VERSION}</span>`;
+document.querySelector('header .brand').outerHTML=`<button class="brand" type="button" aria-label="Home">${BRAND_HTML}</button>`;
 $('.brand').onclick=()=>location.hash='home';
 const dlg=$('#dlg');
 // ---------- shared sync: newest change wins; 5s while writing or with 2+ devices, else 25s ----------

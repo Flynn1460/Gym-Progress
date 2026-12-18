@@ -52,7 +52,7 @@ if(window.visualViewport){const vt=()=>BK.style.setProperty('--vt',visualViewpor
 function route(){
  const a=location.hash.slice(1),app=APPS[a]?a:'home';document.body.dataset.app=app;if(dlg.open)dlg.close();if(SHEET&&!sesBusy)closeSheet();
  if(was==='notes'&&app!=='notes'){const n=N.find(x=>x.id===nid);if(n&&!n.body.trim()){n.x=1;n.u=Date.now();dirty=true;keep()}nid=null}
- if(app==='home')$('.brand').innerHTML='<img src="/logo.svg" alt="">';scrollTo(0,0);
+ if(app==='home')$('.brand').innerHTML=BRAND_HTML;scrollTo(0,0);
  if(app!=='home'){APPS[app]();grow($('.view.on'),from)}else{show('home');paintHome();grow($(`[data-card="${was}"]`),{left:0,top:0,width:innerWidth,height:innerHeight})}
  was=app;
 }

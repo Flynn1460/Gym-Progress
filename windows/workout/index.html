@@ -140,8 +140,17 @@ body.lx-undo-on .sbar{top:calc(66px + env(safe-area-inset-top,0px))}
 .move-ex,.delete-ex{display:grid;place-items:center;width:36px;height:36px;border:1px solid #ffffff18;border-radius:11px;background:#ffffff0b;color:var(--mute);font:700 18px/1 "Segoe UI",sans-serif;cursor:grab;touch-action:none}
 .move-ex:active{cursor:grabbing}
 .delete-ex{color:var(--coral);font-size:18px}
-.xname{flex:1 1 0;min-width:0;padding:4px 0;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.25;text-align:left;overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:none;user-select:none}
+.xname{flex:1 1 0;min-width:0;padding:4px 0;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.25;text-align:left;overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .xname.static{cursor:default}
+/* the name and the note about the machine sit side by side (the note is blue); press and hold the name for the menu */
+#list button[data-e]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.xtitle{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px}
+.xtitle .xname{flex:0 1 auto}
+.xnote{min-width:0;font-size:13px;font-weight:600;line-height:1.3;color:#6db6ff;overflow-wrap:anywhere}
+.xmenu{position:fixed;z-index:400;display:flex;flex-direction:column;min-width:190px;padding:6px;border:1px solid #ffffff22;border-radius:18px;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 14px 40px #000a}
+.xmenu button{display:flex;align-items:center;min-height:46px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:left;white-space:nowrap;cursor:pointer}
+.xmenu button:hover,.xmenu button:focus-visible{background:#ffffff14;outline:none}
+.xmenu button:active{background:#ffffff24}
 /* finished exercises fold down to one line: name on the left, a tiny weight-over-reps table on the right (no units) */
 .compact-summary{display:flex;flex:none;align-items:flex-start;gap:11px;margin:0 2px}
 .cset{display:grid;gap:1px;min-width:21px;text-align:center;font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums}
@@ -151,6 +160,7 @@ body.lx-undo-on .sbar{top:calc(66px + env(safe-area-inset-top,0px))}
 .xc.compact .xh{position:relative;flex-wrap:wrap;justify-content:flex-start;gap:2px 11px;padding-right:88px;min-height:36px}
 .xc.compact .xc-actions{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 .xc.compact .xname{flex:1 1 120px}
+.xc.compact .xtitle{flex:1 1 120px}.xc.compact .xtitle .xname{flex:0 1 auto}
 .xc.compact .compact-summary{margin:0}
 /* drag to reorder: the grabbed card lifts and follows the pointer, the others glide aside, the card settles into its slot on drop */
 .reordering,.reordering *{-webkit-user-select:none;user-select:none;cursor:grabbing!important}
@@ -503,8 +513,31 @@ const isLoad=e=>{const rs=rowsFor(e);return!rs.length||rs.filter(r=>r.w>0).lengt
 const bestOf=(e,load)=>{let b=null;for(const r of rowsFor(e))for(const x of r.r){const v=load?(r.w>0?e1rm(r.w,x):null):x;if(v!=null&&(!b||v>b.v||(v===b.v&&r.d>=b.d)))b={v,d:r.d}}return b};
 const lastOfType=t=>{const d=[...days].reverse().find(x=>dayType[x]===t);return d==null?null:{d,names:[...new Set((indexed().byDate.get(d)||[]).map(r=>r.e))]}};
 const refSet=(x,i)=>{const L=x.refD>=0?setsOn(x.name,x.refD):[];return L.length?L[Math.min(i,L.length-1)]:null};
-const mkEx=(name,refD)=>{const L=refD>=0?setsOn(name,refD):[];return{name,refD,ss:[0,1,2].map(i=>{const s=L[i]||L.at(-1);return{w:s?s.w:null,r:null}})}};
-const okDraft=d=>d&&typeof d==='object'&&STYPES.hasOwnProperty(d.type)&&/^\d{4}-\d\d-\d\d$/.test(d.date)&&Array.isArray(d.ex)&&d.ex.every(x=>x&&typeof x.name==='string'&&Number.isFinite(x.refD)&&Array.isArray(x.ss)&&x.ss.length>=1&&x.ss.length<=4&&x.ss.every(s=>s&&(s.w==null||Number.isFinite(s.w))&&(s.r==null||Number.isFinite(s.r))));
+// ----- machine notes: a short line shown in blue next to an exercise's name -----
+// Kept per exercise name in this browser (so the next session starts with it) and copied into the session draft (so a session carried to another device keeps it).
+const LS_NOTES='liftlog.exnotes.v1';
+const noteMap=()=>{try{const m=JSON.parse(localStorage.getItem(LS_NOTES));return m&&typeof m==='object'&&!Array.isArray(m)?m:{}}catch(e){return{}}};
+const noteFor=name=>{const v=noteMap()[key(name)];return typeof v==='string'?v:''};
+function noteSave(name,text){try{const m=noteMap(),k=key(name);if(text)m[k]=text;else delete m[k];localStorage.setItem(LS_NOTES,JSON.stringify(m))}catch(e){}}
+const seedNotes=()=>{if(SES)SES.ex.forEach(x=>{if(x.note&&!noteFor(x.name))noteSave(x.name,x.note)})};
+// ----- press and hold: fn(element) runs after `ms` of holding still on something matching `sel`; the click that follows the hold is swallowed -----
+let lxHeldAt=0;
+function onHold(root,sel,fn,ms=500){
+ let t=0,sx=0,sy=0,el=null;
+ const stop=()=>{clearTimeout(t);t=0;el=null};
+ root.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;
+  const b=e.target.closest(sel);if(!b||!root.contains(b))return;
+  stop();el=b;sx=e.clientX;sy=e.clientY;
+  t=setTimeout(()=>{const x=el;stop();lxHeldAt=performance.now();fn(x)},ms);
+ });
+ root.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)stop()});
+ for(const n of['pointerup','pointercancel','pointerleave'])root.addEventListener(n,stop);
+ root.addEventListener('click',e=>{if(performance.now()-lxHeldAt<700&&e.target.closest(sel)){e.stopImmediatePropagation();e.preventDefault()}},true);
+ root.addEventListener('dragstart',e=>{if(t&&e.target.closest?.(sel))stop()});
+}
+const mkEx=(name,refD)=>{const L=refD>=0?setsOn(name,refD):[],n=noteFor(name);return{name,refD,...(n?{note:n}:{}),ss:[0,1,2].map(i=>{const s=L[i]||L.at(-1);return{w:s?s.w:null,r:null}})}};
+const okDraft=d=>d&&typeof d==='object'&&STYPES.hasOwnProperty(d.type)&&/^\d{4}-\d\d-\d\d$/.test(d.date)&&Array.isArray(d.ex)&&d.ex.every(x=>x&&typeof x.name==='string'&&(x.note==null||typeof x.note==='string')&&Number.isFinite(x.refD)&&Array.isArray(x.ss)&&x.ss.length>=1&&x.ss.length<=4&&x.ss.every(s=>s&&(s.w==null||Number.isFinite(s.w))&&(s.r==null||Number.isFinite(s.r))));
 const done=x=>x.ss.some(s=>s.r>0);
 const rhint=()=>{const g=refSet(SES.ex[SHEET.ei],SHEET.si);return g?`Last time: ${g.r}`+(SHEET.touched?'':'. Drag the slider or tap the number to log this set.'):(SHEET.touched?'':'Drag the slider or tap the number to log this set.')};
 // ----- autosave: browser storage at once, server temp file after a short pause -----
@@ -528,10 +561,11 @@ async function loadDraft(){
  if(L&&!(L.d===null||okDraft(L.d)))L=null;
  let S=null,reached=true;
  try{S=await API('/api/session');if(S&&!okDraft(S))S=null}catch(e){reached=false}
- if(!reached){SES=L&&L.d||null;sesDirty=!!(L&&L.dirty);return}
+ if(!reached){SES=L&&L.d||null;sesDirty=!!(L&&L.dirty);seedNotes();return}
  // unsent local edits win if they are newer; otherwise the server copy is the truth (also picks up another device's draft)
  if(L&&L.dirty&&(L.d===null||!S||L.d.updatedAt>=S.updatedAt)){SES=L.d;sesDirty=true;schedulePush()}
  else{SES=S;sesDirty=false;persistLocal(false)}
+ seedNotes();
 }
 addEventListener('visibilitychange',()=>{if(document.hidden&&sesDirty){clearTimeout(pushT);push()}});
 addEventListener('pagehide',()=>{if(sesDirty){clearTimeout(pushT);push()}});
@@ -552,8 +586,7 @@ function lxUndoClear(){if(lxUndoStack.length){lxUndoStack.length=0;lxUndoPaint()
 $('#lxUndo').onclick=async()=>{const u=lxUndoStack.pop();lxUndoPaint();if(u)try{await u.fn()}catch(e){}};
 // leaving the app for Home (main.js sets data-app on the body) also closes it
 new MutationObserver(lxUndoClear).observe(document.body,{attributes:true,attributeFilter:['data-app']});
-// ----- rename: double-click the name, type, Enter -----
-let lxNameTap={e:-1,t:0};
+// ----- rename: press and hold the name, choose Change name, type, Enter -----
 function lxRename(raw){
  const ei=SHEET.ei,x=SES.ex[ei],nm=canonName(raw),err=$('#rerr');
  if(!nm){err.textContent='Type a name first.';return}
@@ -562,9 +595,16 @@ function lxRename(raw){
   if(SES.ex.some((o,i)=>i!==ei&&key(o.name)==key(name))){err.textContent='That exercise is already in this session.';return}
   const fresh=x.ss.every(s=>s.w==null&&!(s.r>0));
   x.name=name;x.refD=lastDay(name);
+  const nn=noteFor(name);if(nn)x.note=nn;else if(x.note)noteSave(name,x.note); // the new name's own note wins, otherwise the note comes along
   if(fresh)x.ss.forEach((s,i)=>{const g=refSet(x,i);s.w=g?g.w:null}); // nothing entered yet: take the new exercise's last weights
   touch();
  }
+ closeSheet();
+}
+// ----- note: saved on the exercise in this session and kept for that exercise name -----
+function lxNoteSave(raw){
+ const x=SES.ex[SHEET.ei],t=String(raw).trim().replace(/\s+/g,' ').slice(0,80);
+ if((x.note||'')!==t){if(t)x.note=t;else delete x.note;noteSave(x.name,t);touch()}
  closeSheet();
 }
 // ----- rendering -----
@@ -595,12 +635,12 @@ function exCard(x,ei){
   return`<div class="sr${x.ss.length>3?' r4':''}"><span class="sn">${si+1}</span>${wb}<span class="mul">\u00d7</span>${rb}${si===3?`<button class="rm" data-act="delset" data-e="${ei}" data-s="${si}" aria-label="Remove set 4">\u2212</button>`:''}</div>`}).join('');
  const open=ei===openEx,compact=!open;
  let summary='';
- if(compact&&ei<openEx){
-  // weight on top, reps underneath, one small column per set, no units
+ if(compact&&done(x)){
+  // folded and filled in: weight on top, reps underneath, one small column per set, no units (shown wherever the exercise is in the list, not only above the open one)
   summary=`<div class="compact-summary">${x.ss.map((s,si)=>`<span class="cset" aria-label="Set ${si+1}: ${s.w==null?'no weight':s.w===0?'bodyweight':s.w+' kg'}, ${s.r>0?s.r+' reps':'not done'}"><b>${fwx(x.name,s.w)}</b><i>${s.r>0?s.r:'\u2013'}</i></span>`).join('')}</div>`;
  }
- // double-click (double-tap) the name of the open exercise to rename it; a click on a folded exercise's name opens it
- const name=`<button class="xname${compact?'':' static'}" data-act="name" data-e="${ei}" title="${compact?'Open exercise':'Double-click to rename'}">${esc(x.name)}</button>`;
+ // press and hold a name for the menu (Change name / Add note); a tap on a folded exercise's name opens it. The note shows in blue beside the name.
+ const name=`<div class="xtitle"><button class="xname${compact?'':' static'}" data-act="name" data-e="${ei}" title="${compact?'Tap to open, hold for options':'Hold for options'}" aria-haspopup="menu">${esc(x.name)}</button>${x.note?`<span class="xnote">${esc(x.note)}</span>`:''}</div>`;
  return`<section class="xc${compact?' compact':''}" data-ex="${ei}">
   <div class="xh">${name}${compact?summary:''}<div class="xc-actions"><button class="move-ex" data-act="moveex" data-e="${ei}" aria-label="Drag to reorder exercise" title="Drag to reorder">≡</button><button class="delete-ex" data-act="delex" data-e="${ei}" aria-label="Delete exercise" title="Delete exercise">−</button></div></div>
   <div class="xc-body${compact?' closed':''}"><div>${body}${x.ss.length<4?`<button class="ad" data-act="addset" data-e="${ei}">+ Add 4th set</button>`:''}</div></div>
@@ -654,6 +694,13 @@ function sheetHtml(){
    +`<p class="hint" id="rerr" style="color:var(--coral);min-height:20px"></p>`
    +`<div class="sh-f"><button class="btn alt" data-sh="close">Cancel</button><button class="btn good" data-sh="rensave">Save</button></div>`;
  }
+ if(S.kind=='note'){
+  const x=SES.ex[S.ei];
+  return`<div class="grab"></div><div class="sh-h"><div><b>${x.note?'Edit note':'Add note'}</b><span>${esc(x.name)}</span></div></div>`
+   +`<div class="addrow"><input id="nnote" type="text" value="${esc(x.note||'')}" placeholder="e.g. Seat 4, pin 7" maxlength="80" autocomplete="off" enterkeyhint="done" aria-label="Note about this machine"></div>`
+   +`<p class="hint">Shows in blue next to the name, and is kept for this exercise in later sessions.</p>`
+   +`<div class="sh-f">${x.note?`<button class="btn alt" data-sh="notedel">Remove</button>`:`<button class="btn alt" data-sh="close">Cancel</button>`}<button class="btn good" data-sh="notesave">Save</button></div>`;
+ }
  if(S.kind=='add'){
   const have=new Set(SES.ex.map(x=>key(x.name))),seen=new Set(),c={};
   rows.forEach(r=>{const k=r.d+'|'+r.e;if(seen.has(k)||r.d<today-120||dayType[r.d]!==SES.type||have.has(key(r.e)))return;seen.add(k);c[r.e]=(c[r.e]||0)+1});
@@ -678,7 +725,7 @@ function openSheet(kind,ei,si){
  if(kind=='r'){const x=SES.ex[ei],s=x.ss[si],g=refSet(x,si);SHEET.val=s.r>0?s.r:g?g.r:10;SHEET.touched=s.r>0}
  const sh=$('#sheet');sh.innerHTML=sheetHtml();sh.scrollTop=0;
  $('#shBack').classList.add('on');sh.classList.add('on');document.body.classList.add('lock');
- if(kind=='ren'){const f=$('#rname');f.focus();f.select()}
+ if(kind=='ren'||kind=='note'){const f=$(kind=='ren'?'#rname':'#nnote');f.focus();f.select()}
  else if(matchMedia('(pointer:fine)').matches){const f=kind=='w'?$('#win'):kind=='add'?$('#anew'):null;if(f){f.focus();f.select&&f.select()}}
 }
 function closeSheet(){SHEET=null;$('#shBack').classList.remove('on');$('#sheet').classList.remove('on');document.body.classList.remove('lock');renderSes()}
@@ -743,9 +790,6 @@ $('#sesRoot').onclick=e=>{
  }
  else if(a=='w'||a=='r')openSheet(a,ei,si);
  else if(a=='name'){
-  const t=performance.now();
-  if(lxNameTap.e===ei&&t-lxNameTap.t<420){lxNameTap={e:-1,t:0};openSheet('ren',ei);return}
-  lxNameTap={e:ei,t};
   if(ei!==openEx){openEx=ei;touch();renderSes();setTimeout(()=>{$$('[data-ex="'+ei+'"]')[0]?.scrollIntoView({behavior:R?'auto':'smooth',block:'nearest'})},80)}
  }
  else if(a=='delex'){
@@ -776,6 +820,30 @@ $('#sesRoot').onclick=e=>{
  else if(a=='discard')openSheet('disc');
 };
 $('#sesRoot').addEventListener('keydown',e=>{if(e.key=='F2'&&SES){const b=e.target.closest&&e.target.closest('.xname');if(b){e.preventDefault();openSheet('ren',+b.dataset.e)}}});
+// ----- hold an exercise name: a menu with Change name and Add note -----
+let lxMenu=null;
+function lxMenuClose(){if(!lxMenu)return;lxMenu.el.remove();removeEventListener('pointerdown',lxMenu.away,true);removeEventListener('scroll',lxMenuClose,true);removeEventListener('keydown',lxMenu.key,true);lxMenu=null}
+function lxMenuOpen(btn){
+ if(!SES||SHEET||lxDrag)return;
+ const ei=+btn.dataset.e,x=SES.ex[ei];if(!x)return;
+ if(lxMenu&&lxMenu.ei===ei)return;
+ lxMenuClose();
+ const m=document.createElement('div');m.className='xmenu';m.setAttribute('role','menu');m.setAttribute('aria-label',x.name+' options');
+ m.innerHTML=`<button type="button" role="menuitem" data-m="name">Change name</button><button type="button" role="menuitem" data-m="note">${x.note?'Edit note':'Add note'}</button>`;
+ document.body.append(m);
+ const r=btn.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+ m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+ m.style.top=Math.max(8,r.bottom+6+h>innerHeight-8?r.top-h-6:r.bottom+6)+'px';
+ popIn(m);
+ const away=e=>{if(!m.contains(e.target))lxMenuClose()},onKey=e=>{if(e.key=='Escape'){e.stopPropagation();lxMenuClose()}};
+ lxMenu={el:m,ei,away,key:onKey};
+ addEventListener('pointerdown',away,true);addEventListener('scroll',lxMenuClose,true);addEventListener('keydown',onKey,true);
+ m.onclick=e=>{const b=e.target.closest('button');if(!b)return;lxMenuClose();openSheet(b.dataset.m=='note'?'note':'ren',ei)};
+ m.querySelector('button').focus({preventScroll:true});
+}
+onHold($('#sesRoot'),'.xname[data-act="name"]',lxMenuOpen);
+// right-click, or the menu key on a keyboard, opens the same menu; no browser menu (or text selection callout) on a long press
+$('#sesRoot').addEventListener('contextmenu',e=>{const b=e.target.closest('.xname[data-act="name"]');if(!b)return;e.preventDefault();lxHeldAt=performance.now();lxMenuOpen(b)});
 $('#sesRoot').onchange=e=>{if(e.target.id=='sdate'&&e.target.value&&SES){SES.date=e.target.value;touch();paintSes()}};
 // ----- drag to reorder -----
 // Nothing is re-rendered while dragging: the grabbed card is moved with translate, the cards it passes slide by its height,
@@ -851,7 +919,7 @@ $('#sheet').addEventListener('focusout',e=>{
  if(e.target.id=='rin')$('#rnw').innerHTML=rnHtml(false);
  if(e.target.id=='win'){const s=SES.ex[SHEET.ei].ss[SHEET.si];e.target.value=s.w==null?'':s.w}
 });
-$('#sheet').onkeydown=e=>{if(e.key=='Enter'){if(e.target.id=='anew'){e.preventDefault();addEx(e.target.value)}else if(e.target.id=='rname'){e.preventDefault();lxRename(e.target.value)}else if(e.target.id=='rin'||e.target.id=='win'){e.preventDefault();e.target.blur()}}};
+$('#sheet').onkeydown=e=>{if(e.key=='Enter'){if(e.target.id=='anew'){e.preventDefault();addEx(e.target.value)}else if(e.target.id=='rname'){e.preventDefault();lxRename(e.target.value)}else if(e.target.id=='nnote'){e.preventDefault();lxNoteSave($('#nnote').value)}else if(e.target.id=='rin'||e.target.id=='win'){e.preventDefault();e.target.blur()}}};
 $('#sheet').onclick=e=>{
  if(!SHEET||sesBusy)return;
  const b=e.target.closest('button');if(!b)return;
@@ -866,6 +934,8 @@ $('#sheet').onclick=e=>{
  else if(h=='rclr'){s.r=null;touch();closeSheet()}
  else if(h=='addgo')addEx($('#anew').value);
  else if(h=='rensave')lxRename($('#rname').value);
+ else if(h=='notesave')lxNoteSave($('#nnote').value);
+ else if(h=='notedel')lxNoteSave('');
  else if(h=='save')saveSes();
  else if(h=='drop'){closeSheet();sesNote='';clearDraft();paintSes()}
 };

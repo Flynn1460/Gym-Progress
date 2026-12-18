@@ -122,7 +122,7 @@ $('#strength').onclick=e=>{
 };
 
 // ---------- rename an exercise everywhere in the workbook ----------
-// Double-click (or double-tap) an exercise name in Progress or in a past session in the calendar. A single click does what it always did.
+// Press and hold an exercise name in Progress (or double-click it, or double-click a name in a past session in the calendar). A single click does what it always did.
 // Renaming to a name that already exists merges the two. A backup is saved first and Undo appears afterwards (it restores that backup).
 let xrTap={k:'',t:0};
 function onDouble(root,sel,nameOf,fn){
@@ -134,6 +134,9 @@ function onDouble(root,sel,nameOf,fn){
 }
 onDouble($('#list'),'button[data-e]>span:first-child',el=>el.closest('button').dataset.e,n=>xrOpen({name:n}));
 onDouble(dlg,'#sd .xname.static',el=>el.textContent.trim(),n=>xrOpen({name:n}));
+// holding a name in the Progress list opens the same rename dialog (onHold is in index.html); the click that ends the hold does not select the exercise
+onHold($('#list'),'button[data-e]',b=>xrOpen({name:b.dataset.e}));
+$('#list').addEventListener('contextmenu',e=>{if(e.pointerType==='touch'&&e.target.closest('button[data-e]'))e.preventDefault()});
 const isoOf=d=>new Date(d*864e5).toISOString().slice(0,10);
 function xrOpen(o){
  if(!rows||!rows.some(r=>r.e===o.name))return;
@@ -165,11 +168,13 @@ function xrOpen(o){
   try{
    const res=await API('/api/rename',{from:o.name,to,min:o.min!=null?isoOf(o.min):undefined,max:o.max!=null?isoOf(o.max):undefined});
    await load();
+   // a note about the machine follows a full rename (not a rename of only part of the history)
+   let movedNote='';if(o.min==null&&o.max==null&&!noteFor(to)){movedNote=noteFor(o.name);if(movedNote){noteSave(to,movedNote);noteSave(o.name,'')}}
    const reselect=name=>{if(name&&rows.some(r=>r.e===name))pick(name)};
    reselect(o.part==='old'?sel:sel===o.name?to:sel);
    if(calDay)dayInfo(+calDay);
    success();toast(`Renamed ${res.renamed} record${res.renamed===1?'':'s'} to ${to}`);
-   lxUndoAdd(`Renamed ${o.name}`,async()=>{await API('/api/restore',{name:res.backup});await load();reselect(sel);if(calDay&&!$('#sd')?.hidden)dayInfo(+$('#sd').dataset.day)});
+   lxUndoAdd(`Renamed ${o.name}`,async()=>{await API('/api/restore',{name:res.backup});if(movedNote){noteSave(o.name,movedNote);noteSave(to,'')}await load();reselect(sel);if(calDay&&!$('#sd')?.hidden)dayInfo(+$('#sd').dataset.day)});
   }catch(err){toast(err.message,true)}
   d.remove();
  }

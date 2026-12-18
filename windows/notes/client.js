@@ -53,11 +53,11 @@ function paintNotes(){
  const n=liveN().find(x=>x.id===nid),ed=$('#nt');
  if(n&&ed&&ed.dataset.id===n.id){
   // the note changed on another device while it is open: show it and keep the cursor where it was
-  if(n.body!==bodyOf(ed)||(n.html!=null&&cleanHtml(n.html)!==cleanHtml(ed.innerHTML))){const p=caretOffset(ed);ed.innerHTML=htmlFor(n);ed.toggleAttribute('data-empty',!n.body);if(p!=null)setCaret(ed,p)}
+  if(n.body!==bodyOf(ed)||(n.html!=null&&cleanHtml(n.html)!==cleanHtml(ed.innerHTML))){const p=caretOffset(ed);ed.innerHTML=htmlFor(n);ed.toggleAttribute('data-empty',!n.body);cmdPaint(ed);if(p!=null)setCaret(ed,p)}
   return}
  if(n){
   $('#notes').innerHTML=`<div class="fl"><button class="lk" data-back>All notes</button><span class="g"></span><button class="lk" data-del>Delete</button></div><div id="nt" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start typing" data-id="${esc(n.id)}" autocorrect="off" spellcheck="true"></div>`;
-  const e=$('#nt');e.innerHTML=htmlFor(n);e.toggleAttribute('data-empty',!n.body);nfShow(true);return}
+  const e=$('#nt');e.innerHTML=htmlFor(n);e.toggleAttribute('data-empty',!n.body);cmdPaint(e);nfShow(true);return}
  nid=null;nfShow(false);
  $('#notes').innerHTML=`<h2>Notes</h2><input class="fi" id="nq" type="search" placeholder="Search" value="${esc(nq)}"><div id="nl">${noteList()}</div><button class="btn fab" data-new aria-label="New note">✎ New</button>`;
 }
@@ -69,7 +69,7 @@ $('#notes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=
  else if(b.dataset.del!==undefined){if(!confirm('Delete this note?'))return;drop();toast('Note deleted');nid=null}
  keep();paintNotes();
  if(nid){grow($('#notes'),r);$('#nt').focus()}else grow($$('.nr').find(x=>x.dataset.id===old),{left:0,top:0,width:innerWidth,height:innerHeight})};
-$('#notes').oninput=e=>{if(e.target.id==='nt'){saveNote();wkoSoon()}else if(e.target.id==='nq'){nq=e.target.value;$('#nl').innerHTML=noteList()}};
+$('#notes').oninput=e=>{if(e.target.id==='nt'){saveNote();cmdPaint(e.target);wkoSoon()}else if(e.target.id==='nq'){nq=e.target.value;$('#nl').innerHTML=noteList()}};
 
 // ----- keys: Ctrl/Cmd + B, I, U; Enter after a title starts a normal line; paste is always plain text -----
 const NF_KEYS={b:'bold',i:'italic',u:'underline'};
@@ -127,23 +127,43 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phone()&&NF.classLi
 // Type /wko-upload **, then the workout in the usual format (a date line, then Exercise weight/reps reps ...), then ** to close it.
 // Problems are written into the note under the closing ** (one per line, starting with a warning sign) and disappear as you fix them.
 // With no problems a box asks you to confirm; confirming adds the days to the workout book and marks the command as done.
-const WKO_RX=/\/wko-upload\s*\*\*([\s\S]*?)\*\*/i,WKO_ISSUE='\u26a0 wko-upload: ';
+// Problems that stop the upload are written under the closing ** as WKO_ISSUE lines (shaded red); things that only deserve a look (like a line that is skipped) as WKO_WARN lines (shaded yellow).
+const WKO_RX=/\/wko-upload\s*\*\*([\s\S]*?)\*\*/i,WKO_ISSUE='\u26a0 wko-upload: ',WKO_WARN='\u26a0 wko-upload (warning): ',isIssue=t=>t.startsWith(WKO_ISSUE)||t.startsWith(WKO_WARN);
 let wkoT=0,wkoSig='',wkoNo='';
 const wkoSoon=()=>{clearTimeout(wkoT);wkoT=setTimeout(wkoCheck,500)};
 function wkoFind(ed){
- const all=blocks(ed),real=all.filter(b=>!b.t.startsWith(WKO_ISSUE)),issues=all.filter(b=>b.t.startsWith(WKO_ISSUE));
+ const all=blocks(ed),real=all.filter(b=>!isIssue(b.t)),issues=all.filter(b=>isIssue(b.t));
  const T=real.map(b=>b.t).join('\n'),m=WKO_RX.exec(T);
- if(!m)return{real,issues,T,m:null};
+ if(!m)return{all,real,issues,T,m:null};
  const at=i=>{let c=0;for(let k=0;k<real.length;k++){c+=real[k].t.length+1;if(i<c)return k}return real.length-1};
- return{real,issues,T,m,from:real[at(m.index)],to:real[at(m.index+m[0].length-1)],dataLine:T.slice(0,m.index+m[0].indexOf('**')+2).split('\n').length-1};
+ return{all,real,issues,T,m,from:real[at(m.index)],to:real[at(m.index+m[0].length-1)],dataLine:T.slice(0,m.index+m[0].indexOf('**')+2).split('\n').length-1};
+}
+// ----- shading for commands -----
+// The lines of a /command (for /wko-upload: from the line with the command to the closing **, or to the end of the note while it is still open) are shaded dark teal;
+// the warning lines under it are dark yellow and the problem lines dark red. Any other line that starts with /something is shaded as a command too.
+// Only the live editor gets the classes: saveNote() keeps the cleaned HTML, which has no classes, so nothing about this is saved in the note.
+const CMD_RX=/^\s*\/[a-z][\w-]*(?:\s|$)/i;
+function cmdPaint(ed){
+ if(!ed||!ed.isConnected)return;
+ const f=wkoFind(ed),cat=new Map();
+ let a=-1,z=-1;
+ if(f.m){a=f.real.indexOf(f.from);z=f.real.indexOf(f.to)}
+ else{a=f.real.findIndex(b=>/^\s*\/wko-upload\b/i.test(b.t));if(a>=0)z=f.real.length-1}
+ f.real.forEach((b,i)=>{if((a>=0&&i>=a&&i<=z)||CMD_RX.test(b.t))cat.set(b,'cmd')});
+ f.all.forEach(b=>{if(b.t.startsWith(WKO_ISSUE))cat.set(b,'err');else if(b.t.startsWith(WKO_WARN))cat.set(b,'warn')});
+ f.all.forEach((b,i)=>{
+  const c=cat.get(b),cls=c?`cx cx-${c}${cat.get(f.all[i-1])!==c?' cx-s':''}${cat.get(f.all[i+1])!==c?' cx-e':''}`:'';
+  for(const n of b.nodes)if(n.nodeType===1){if(cls){if(n.className!==cls)n.className=cls}else if(n.hasAttribute('class'))n.removeAttribute('class')}
+ });
 }
 function wkoLines(ed,after,lines){
  // replace the issue lines under `after` (a block) with `lines`
- blocks(ed).filter(b=>b.t.startsWith(WKO_ISSUE)).forEach(b=>b.nodes.forEach(n=>n.remove()));
+ blocks(ed).filter(b=>isIssue(b.t)).forEach(b=>b.nodes.forEach(n=>n.remove()));
  let at=after.nodes.at(-1);
  for(const l of lines){const d=document.createElement('div');d.textContent=l;at.after(d);at=d}
 }
-function wkoCheck(){
+function wkoCheck(){wkoRun();cmdPaint($('#nt'))}
+function wkoRun(){
  const ed=$('#nt');if(!ed||!ed.isConnected)return;
  // /wko-backups on a line of its own opens the list of backups, and the line is removed
  const bk=blocks(ed).find(b=>/^\/wko-backups\s*$/i.test(b.t));
@@ -155,7 +175,7 @@ function wkoCheck(){
  let res={days:[],errs:[],warns:[]};
  if(!inner.trim())res.errs.push('There is nothing between the ** markers.');
  else{res=parse('\n'.repeat(f.dataLine)+inner);if(!res.days.length&&!res.errs.length)res.errs.push('No workout found between the ** markers. Start with a date like 2/12/26.')}
- const want=res.errs.map(e=>WKO_ISSUE+e),have=f.issues.map(b=>b.t);
+ const want=[...res.errs.map(e=>WKO_ISSUE+e),...res.warns.map(w=>WKO_WARN+w)],have=f.issues.map(b=>b.t);
  if(want.join('\n')!==have.join('\n')){wkoLines(ed,f.to,want);saveNote()}
  if(res.errs.length){wkoCard();return}
  const plan=planDays(res.days),sig=JSON.stringify(planRows(plan));
@@ -192,7 +212,7 @@ function wkoDone(n,res){
  while(t=w.nextNode())if(/\/wko-upload/i.test(t.data)){t.data=t.data.replace(/\/wko-upload/i,'\u2713 uploaded');hit=true;break}
  if(!hit)f.from.nodes.forEach((x,i)=>{if(i===0&&x.nodeType===1)x.textContent=tx(x,true).replace(/\/wko-upload/i,'\u2713 uploaded')});
  const d=document.createElement('div');d.textContent=`\u2713 Added ${n} day${n===1?'':'s'} to the workout book${res&&res.replaced&&res.replaced.length?' (replaced '+res.replaced.length+' existing)':''}.`;
- f.to.nodes.at(-1).after(d);wkoSig='';wkoNo='';saveNote();
+ f.to.nodes.at(-1).after(d);wkoSig='';wkoNo='';saveNote();cmdPaint(ed);
 }
 // the backups that used to sit under the Upload window
 async function wkoBackups(msg){
