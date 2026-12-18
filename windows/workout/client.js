@@ -7,7 +7,7 @@ const sameType=d=>{const t=dayType[d]||'Workout';return days.filter(x=>(dayType[
 // one card per exercise, built like a folded exercise in the session window: name on the left, weight over reps for each set on the right
 function sessionHtml(d){
  const names=[...new Set((indexed().byDate.get(d)||[]).map(r=>r.e))];
- return names.map(n=>`<section class="xc compact sd-ex"><div class="xh"><span class="xname static" title="Double-click to rename">${esc(n)}</span><div class="compact-summary">${setsOn(n,d).map((x,i)=>`<span class="cset" aria-label="Set ${i+1}: ${x.w==null?'no weight':x.w===0?'bodyweight':x.w+' kg'}, ${x.r>0?x.r+' reps':'not done'}"><b>${fwx(n,x.w)}</b><i>${x.r>0?x.r:'\u2013'}</i></span>`).join('')}</div></div></section>`).join('');
+ return names.map(n=>`<section class="xc compact sd-ex"><div class="xh"><button type="button" class="xname static" title="Hold to rename" aria-haspopup="dialog">${esc(n)}</button><div class="compact-summary">${setsOn(n,d).map((x,i)=>`<span class="cset" aria-label="Set ${i+1}: ${x.w==null?'no weight':x.w===0?'bodyweight':x.w+' kg'}, ${x.r>0?x.r+' reps':'not done'}"><b>${fwx(n,x.w)}</b><i>${x.r>0?x.r:'\u2013'}</i></span>`).join('')}</div></div></section>`).join('');
 }
 // dir: -1 came from the previous session of this type, 1 from the next one, 0 opened from the calendar
 function dayInfo(d,dir=0){
@@ -67,18 +67,6 @@ function openCal(){
  dlg.showModal();dlg.scrollTop=0;
 }
 $('#grid').addEventListener('click',e=>{if(e.target.closest('.tile.cal'))openCal()});
-// ---------- rename an exercise in the session ----------
-function renameEx(btn,ei){
- const i=document.createElement('input');i.className='ren';i.value=SES.ex[ei].name;i.setAttribute('list','exn');i.setAttribute('aria-label','Exercise name');
- btn.replaceWith(i);i.insertAdjacentHTML('afterend',`<datalist id="exn">${Object.keys(exCount).sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`);i.focus();i.select();
- let closed=false;
- const end=save=>{if(closed)return;closed=true;let ok,nm=i.value.trim().replace(/\s+/g,' ');
-  if(save&&nm&&nm!==SES.ex[ei].name){nm=rows.find(r=>key(r.e)===key(nm))?.e||nm;
-   if(SES.ex.some((x,k)=>k!==ei&&key(x.name)===key(nm))){ok=false;toast(nm+' is already in this session.',true)}
-   else{const x=SES.ex[ei],L=lastDay(nm);if(L>=0&&!done(x))SES.ex[ei]=mkEx(nm,L);else{x.name=nm;x.refD=L}touch();ok=true}}
-  paintSes();const card=$$('#sesRoot .xc')[ei],ic=card?.querySelector('.ic');if(ok){iconSwap(ic,'✓');setTimeout(()=>iconSwap(ic,'✎'),1200)}else if(ok===false)shake(card)};
- i.onblur=()=>end(true);i.onkeydown=e=>{if(e.key==='Enter')i.blur();if(e.key==='Escape')end(false)};
-}
 // ---------- body measurements (monthly history from April 2024; 2026 values are made up) ----------
 const WT=[47.6,50.4,50.5,50.8,52.5,55,54.4,54.8,55.4,54,54,54,55.3,56.75,58.85,60.25,61,62.5,63,63,64,65.25,66.75,68,69.25,70,71.25,72,72.1,72,70.4,68.75,67];
 const HT=[61.5,61.5,62.5,62.5,63,63.5,63.5,64,64,64.25,63.6,65,65.1,65.25,65.25,65.5,65.75,65.85,66.25,66.25,66.3,66.45,66.6,66.7,66.85,66.95,67.1,67.2,67.3,67.35,67.4,67.45,67.5];
@@ -108,7 +96,7 @@ function bodyChart(){
  box.onpointermove=box.onpointerdown=null;
  box.innerHTML=`<svg width="${w}" height="${h}">${series(m.map(p=>[dn(p.id),p.w]),X,h,'#58e0b0','kg',4)}${series(m.map(p=>[dn(p.id),p.h]),X,h,'#cde58a','in',w-36)}<text x="46" y="${h-8}" class="ax">${dstr(a)}</text><text x="${w-46}" y="${h-8}" class="ax" text-anchor="end">${dstr(b)}</text></svg>`;
 }
-function showBody(){bodyOn=true;cur=null;$('#gapbox').hidden=true;const c=meas().at(-1);$$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.body!==undefined));
+function showBody(){bodyOn=true;cur=null;$('#gapbox').hidden=true;const c=meas().at(-1);$$('#list [data-body],#list .lr').forEach(b=>b.classList.toggle('on',b.dataset.body!==undefined));
  $('#exname').textContent='Weight & height';$('#meta').innerHTML='<span style="color:#58e0b0">Weight (kg), left</span> and <span style="color:#cde58a">height (in), right</span>';
  $('#stats').innerHTML=`<div><b>${c.w.toFixed(2)} kg</b><span>Weight</span></div><div><b>${c.h.toFixed(2)} in</b><span>Height</span></div>`;$('.predict').style.display='none';$('#strength').hidden=true;draw()}
 function relOverlay(X,m,w,h){if(!relOn||!absOn||!cur?.load)return'';const latest=cur.pts.at(-1)?.t||today,cut=window.progressRange==='year'?latest-365:window.progressRange==='3month'?latest-92:-Infinity;const d=cur.pts.filter(p=>p.t>=cut).map(p=>{const b=bodyAt(p.t);return b&&[p.t,p.y/b*100]}).filter(Boolean);return d.length?series(d,X,h,'#92d3af','% of bodyweight',w-m.r+8):''}
@@ -122,21 +110,15 @@ $('#strength').onclick=e=>{
 };
 
 // ---------- rename an exercise everywhere in the workbook ----------
-// Press and hold an exercise name in Progress (or double-click it, or double-click a name in a past session in the calendar). A single click does what it always did.
+// Press and hold an exercise's name button in Progress (or a name in a past session in the calendar). A tap on the name still opens the exercise. Double-click no longer renames.
+// Right-click, the long-press menu on Android, and F2 / the menu key on a keyboard do the same as holding.
 // Renaming to a name that already exists merges the two. A backup is saved first and Undo appears afterwards (it restores that backup).
-let xrTap={k:'',t:0};
-function onDouble(root,sel,nameOf,fn){
- root.addEventListener('click',e=>{
-  const el=e.target.closest(sel);if(!el)return;
-  const k=nameOf(el),t=performance.now();
-  if(xrTap.k===k&&t-xrTap.t<420){xrTap={k:'',t:0};fn(k)}else xrTap={k,t};
- });
-}
-onDouble($('#list'),'button[data-e]>span:first-child',el=>el.closest('button').dataset.e,n=>xrOpen({name:n}));
-onDouble(dlg,'#sd .xname.static',el=>el.textContent.trim(),n=>xrOpen({name:n}));
-// holding a name in the Progress list opens the same rename dialog (onHold is in index.html); the click that ends the hold does not select the exercise
-onHold($('#list'),'button[data-e]',b=>xrOpen({name:b.dataset.e}));
-$('#list').addEventListener('contextmenu',e=>{if(e.pointerType==='touch'&&e.target.closest('button[data-e]'))e.preventDefault()});
+const xrBusy=()=>!!document.querySelector('#xrdlg[open]')||performance.now()-lxHeldAt<800;
+onHold($('#list'),'.ln',b=>xrOpen({name:b.dataset.e}));
+$('#list').addEventListener('contextmenu',e=>{const b=e.target.closest('.ln');if(!b)return;e.preventDefault();if(!xrBusy()){lxHeldAt=performance.now();xrOpen({name:b.dataset.e})}});
+$('#list').addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('.ln');if(b&&e.key==='F2'){e.preventDefault();xrOpen({name:b.dataset.e})}});
+onHold(dlg,'#sd .xname.static',b=>xrOpen({name:b.textContent.trim()}));
+dlg.addEventListener('contextmenu',e=>{const b=e.target.closest('#sd .xname.static');if(!b)return;e.preventDefault();if(!xrBusy()){lxHeldAt=performance.now();xrOpen({name:b.textContent.trim()})}});
 const isoOf=d=>new Date(d*864e5).toISOString().slice(0,10);
 function xrOpen(o){
  if(!rows||!rows.some(r=>r.e===o.name))return;

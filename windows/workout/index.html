@@ -63,8 +63,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-of
 #prog.on{display:grid;grid-template-columns:270px 1fr;gap:16px;height:calc(100vh - 78px);height:calc(100dvh - 78px);max-width:1500px;margin:0 auto;padding:0 28px 24px}
 #list,.stage{border-radius:28px;background:linear-gradient(160deg,var(--t1),var(--t2));border:1px solid #ffffff14;min-height:0}
 #list{overflow:auto;padding:10px;scrollbar-width:thin}
-#list button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:10px 14px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;transition:background .25s}
-#list button:hover{background:#ffffff10}#list button.on{background:var(--sky);color:#0d1020;font-weight:600}
+#list button[data-body],#list .lr{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px 14px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;transition:background .25s}
+#list button[data-body]:hover,#list .lr:hover{background:#ffffff10}#list button[data-body].on,#list .lr.on{background:var(--sky);color:#0d1020;font-weight:600}
+/* an exercise in the list is a row holding its name button and its session count; the name button is what you tap (open) or press and hold (rename) */
+#list .lr{padding:0 14px 0 0}
+#list .ln{flex:1 1 auto;min-width:0;padding:10px 0 10px 14px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .15s}
+#list .ln:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+.holding{opacity:.6}
 #list b{font-weight:500;color:var(--mute)}#list .on b{color:#0d1020aa}
 .stage{display:flex;flex-direction:column;padding:22px 24px;min-width:0}
 .head{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
@@ -106,7 +111,7 @@ svg text.ax{fill:var(--mute);font-size:11px}.gl{stroke:#ffffff10}
 .ex{display:flex;justify-content:space-between;gap:16px;padding:4px 0;font-size:14px}.ex span{color:var(--mute);text-align:right}
 .tag{font-size:12px;font-style:normal;color:var(--amber);margin-left:8px}
 .bk{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-size:13px}
-#list button.rc:not(.on){background:#58e0b01c}#list button.rc:not(.on):hover{background:#58e0b033}#list .rc:not(.on) b{color:var(--mint)}
+#list .lr.rc:not(.on){background:#58e0b01c}#list .lr.rc:not(.on):hover{background:#58e0b033}#list .rc:not(.on) b{color:var(--mint)}
 
 /* ---------- nav icons (shown on mobile only) ---------- */
 nav svg{display:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -143,7 +148,6 @@ body.lx-undo-on .sbar{top:calc(66px + env(safe-area-inset-top,0px))}
 .xname{flex:1 1 0;min-width:0;padding:4px 0;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.25;text-align:left;overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .xname.static{cursor:default}
 /* the name and the note about the machine sit side by side (the note is blue); press and hold the name for the menu */
-#list button[data-e]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .xtitle{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px}
 .xtitle .xname{flex:0 1 auto}
 .xnote{min-width:0;font-size:13px;font-weight:600;line-height:1.3;color:#6db6ff;overflow-wrap:anywhere}
@@ -269,7 +273,9 @@ body.lock{overflow:hidden}
  #prog.on{display:flex;flex-direction:column;gap:12px;height:auto;padding:0 14px 20px}
  #list{flex:none;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:8px;overflow-x:auto;overflow-y:hidden;padding:10px 12px;border-radius:22px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
  #list::-webkit-scrollbar{display:none}
- #list button{width:auto;gap:10px;white-space:nowrap;padding:10px 14px;border-radius:99px;background:#ffffff0f}
+ #list button[data-body],#list .lr{width:auto;gap:10px;white-space:nowrap;border-radius:99px;background:#ffffff0f}
+ #list button[data-body]{padding:10px 14px}
+ #list .ln{border-radius:99px}
  .stage{padding:16px;border-radius:22px}
  .head{flex-direction:column;gap:12px}
  #stats{justify-content:flex-start;gap:24px}#stats div{text-align:left}
@@ -361,13 +367,13 @@ function rangeCutoff(latest){
  return -Infinity;
 }
 function refreshList(){cur=null;$('#gapbox').hidden=true;$('#strength').hidden=true;$('#exname').textContent='Progress';$('#meta').textContent='Choose an exercise from the list.';$('#stats').innerHTML='';const rc=e=>today-exLast[e]<=14,exList=Object.entries(exCount).filter(([e,n])=>n>=5||rc(e)).sort((a,b)=>rc(b[0])-rc(a[0])||b[1]-a[1]);
-$('#list').innerHTML='<button data-body><span>📌 Weight & height</span></button>'+exList.map(([e,n])=>`<button${rc(e)?' class="rc" title="Done in the last 2 weeks"':''} data-e="${e.replace(/"/g,'&quot;')}"><span>${e}</span><b>${n}</b></button>`).join('')}
-$('#list').onclick=ev=>{const b=ev.target.closest('button');if(b)b.dataset.body!==undefined?showBody():pick(b.dataset.e)};
+$('#list').innerHTML='<button data-body><span>📌 Weight & height</span></button>'+exList.map(([e,n])=>`<div class="lr${rc(e)?' rc':''}" data-e="${esc(e)}"${rc(e)?' title="Done in the last 2 weeks"':''}><button type="button" class="ln" data-e="${esc(e)}" aria-haspopup="dialog" title="Tap to open, hold to rename">${esc(e)}</button><b>${n}</b></div>`).join('')}
+$('#list').onclick=ev=>{const b=ev.target.closest('[data-body],[data-e]');if(b)b.dataset.body!==undefined?showBody():pick(b.dataset.e)};
 function pick(e){
  const seenDay=new Set(),rs=rows.filter(r=>r.e==e&&r.r.length&&!seenDay.has(r.d)&&seenDay.add(r.d)),load=rs.filter(r=>r.w>0).length*2>=rs.length;
  const pts=rs.filter(r=>load?r.w>0:r.w>=0).map(r=>({t:r.d,w:r.w,r:r.r[0],y:+(load?e1rm(r.w,r.r[0]):r.r[0]).toFixed(1)}));
  bodyOn=false;$('.predict').style.display='';$('#strength').hidden=!load;cur={e,pts,load,proj:null};const u=load?'kg':'reps';
- $$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.e==e));
+ $$('#list [data-body],#list .lr').forEach(b=>b.classList.toggle('on',b.dataset.e==e));
  $('#exname').textContent=e;$('#unit').textContent=u;$('#goal').value='';$('#out').textContent='';
  paintHead();paintGap(e); // the warning takes room, so it goes in before the chart is sized
  draw('all');
@@ -520,20 +526,23 @@ const noteMap=()=>{try{const m=JSON.parse(localStorage.getItem(LS_NOTES));return
 const noteFor=name=>{const v=noteMap()[key(name)];return typeof v==='string'?v:''};
 function noteSave(name,text){try{const m=noteMap(),k=key(name);if(text)m[k]=text;else delete m[k];localStorage.setItem(LS_NOTES,JSON.stringify(m))}catch(e){}}
 const seedNotes=()=>{if(SES)SES.ex.forEach(x=>{if(x.note&&!noteFor(x.name))noteSave(x.name,x.note)})};
-// ----- press and hold: fn(element) runs after `ms` of holding still on something matching `sel`; the click that follows the hold is swallowed -----
+// ----- press and hold: fn(element) runs after `ms` of holding still on something matching `sel`; the click that ends the hold is swallowed, however long the hold lasted -----
+// While you hold, the element dims a little so you can see it is working. Moving more than 12px (scrolling, dragging) cancels the hold.
 let lxHeldAt=0;
 function onHold(root,sel,fn,ms=500){
- let t=0,sx=0,sy=0,el=null;
- const stop=()=>{clearTimeout(t);t=0;el=null};
+ let t=0,sx=0,sy=0,el=null,id=null,dim=0,swallow=false;
+ const stop=()=>{clearTimeout(t);clearTimeout(dim);t=dim=0;if(el)el.classList.remove('holding');el=null;id=null};
  root.addEventListener('pointerdown',e=>{
-  if(e.button>0)return;
+  swallow=false;
+  if(e.button>0||e.isPrimary===false)return;
   const b=e.target.closest(sel);if(!b||!root.contains(b))return;
-  stop();el=b;sx=e.clientX;sy=e.clientY;
-  t=setTimeout(()=>{const x=el;stop();lxHeldAt=performance.now();fn(x)},ms);
+  stop();el=b;id=e.pointerId;sx=e.clientX;sy=e.clientY;
+  dim=setTimeout(()=>{if(el)el.classList.add('holding')},140);
+  t=setTimeout(()=>{const x=el;stop();lxHeldAt=performance.now();swallow=true;try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}fn(x)},ms);
  });
- root.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)stop()});
- for(const n of['pointerup','pointercancel','pointerleave'])root.addEventListener(n,stop);
- root.addEventListener('click',e=>{if(performance.now()-lxHeldAt<700&&e.target.closest(sel)){e.stopImmediatePropagation();e.preventDefault()}},true);
+ root.addEventListener('pointermove',e=>{if(t&&e.pointerId===id&&Math.hypot(e.clientX-sx,e.clientY-sy)>12)stop()});
+ for(const n of['pointerup','pointercancel'])root.addEventListener(n,e=>{if(e.pointerId===id)stop()});
+ root.addEventListener('click',e=>{if(swallow&&e.target.closest(sel)){swallow=false;e.stopImmediatePropagation();e.preventDefault()}},true);
  root.addEventListener('dragstart',e=>{if(t&&e.target.closest?.(sel))stop()});
 }
 const mkEx=(name,refD)=>{const L=refD>=0?setsOn(name,refD):[],n=noteFor(name);return{name,refD,...(n?{note:n}:{}),ss:[0,1,2].map(i=>{const s=L[i]||L.at(-1);return{w:s?s.w:null,r:null}})}};
