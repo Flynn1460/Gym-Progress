@@ -185,7 +185,7 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 </style>`);
 document.body.insertAdjacentHTML('beforeend','<main id="home" class="view"></main><main id="todo" class="view"></main><main id="notes" class="view"></main><main id="work" class="view"><aside id="wlist"></aside><section class="stage"><div class="head"><div><h2>Work tracker</h2><p id="wmeta"></p></div><div id="wstats"></div></div><div class="ctrls"><div class="range" id="wrange" aria-label="Work time range"><button type="button" data-range="1m">1 Month</button><button type="button" data-range="3m">3 Months</button><button type="button" data-range="all" class="on">All Time</button></div><div class="range" id="wview" aria-label="Graph type"><button type="button" data-view="day" class="on" aria-pressed="true">Daily</button><button type="button" data-view="total" aria-pressed="false">Running total</button></div></div><div id="wchart"></div></section></main><dialog id="dlg"></dialog>');
 // the teddy bear with the version number beside it (main.js puts the same markup back whenever Home is shown)
-const APP_VERSION='v2.3.3',BRAND_HTML=`<img src="/logo.svg" alt=""><span class="ver">${APP_VERSION}</span>`;
+const APP_VERSION='v2.5.2',BRAND_HTML=`<img src="/logo.svg" alt=""><span class="ver">${APP_VERSION}</span>`;
 document.querySelector('header .brand').outerHTML=`<button class="brand" type="button" aria-label="Home">${BRAND_HTML}</button>`;
 $('.brand').onclick=()=>location.hash='home';
 const dlg=$('#dlg');
