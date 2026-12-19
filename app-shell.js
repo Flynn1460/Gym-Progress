@@ -168,6 +168,20 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
  #go{flex:none;min-height:34px;padding:6px 14px}
  #out{flex:1 1 0;min-width:0;font-size:12px;line-height:1.25;max-height:30px;overflow:hidden}
 }
+/* work tracker: home card graph and the entry table */
+.wkc .wkh b{font-size:22px;white-space:nowrap}
+.wdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+#whome{position:relative;flex:1 1 150px;min-height:130px}#whome svg{display:block}
+.wt{display:grid;gap:10px}.wt h3{font-size:18px;color:var(--ink)}
+.wt-s{max-height:min(58dvh,520px);overflow:auto;border-radius:14px;border:1px solid #ffffff14;scrollbar-width:thin}
+.wt table{width:100%;border-collapse:separate;border-spacing:0}
+.wt thead th{position:sticky;top:0;z-index:1;padding:8px 6px;background:var(--t1);font-size:12px;font-weight:600;color:var(--mute);text-align:left}
+.wt tbody th,.wt td{padding:6px;border-top:1px solid #ffffff10;text-align:left;font-weight:400;vertical-align:middle}
+.wt tbody th{white-space:nowrap}.wt tbody th b{display:block;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.wt tbody th small{font-size:11px;color:var(--mute)}
+.wc{display:flex;align-items:center;gap:3px}.wc i{font-style:normal;font-size:12px;color:var(--mute);margin-right:5px}
+.wc .fi{width:46px;padding:8px 4px;text-align:center;font-variant-numeric:tabular-nums}.wc .fi:focus{outline:2px solid var(--sky);outline-offset:0}
+#wnext{justify-self:start}
+@media(max-width:480px){.wt tbody th,.wt td,.wt thead th{padding:6px 3px}.wt tbody th b{font-size:13px}.wc{gap:2px}.wc i{font-size:11px;margin-right:2px}.wc .fi{width:34px;padding:8px 2px}}
 </style>`);
 document.body.insertAdjacentHTML('beforeend','<main id="home" class="view"></main><main id="todo" class="view"></main><main id="notes" class="view"></main><main id="work" class="view"><aside id="wlist"></aside><section class="stage"><div class="head"><div><h2>Work tracker</h2><p id="wmeta"></p></div><div id="wstats"></div></div><div class="ctrls"><div class="range" id="wrange" aria-label="Work time range"><button type="button" data-range="1m">1 Month</button><button type="button" data-range="3m">3 Months</button><button type="button" data-range="all" class="on">All Time</button></div><div class="range" id="wview" aria-label="Graph type"><button type="button" data-view="day" class="on" aria-pressed="true">Daily</button><button type="button" data-view="total" aria-pressed="false">Running total</button></div></div><div id="wchart"></div></section></main><dialog id="dlg"></dialog>');
 // the teddy bear with the version number beside it (main.js puts the same markup back whenever Home is shown)

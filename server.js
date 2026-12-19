@@ -39,9 +39,6 @@ const APP_SCRIPTS = new Map([
   ['/main.js', path.join(HERE, 'main.js')],
   ['/windows/todo/client.js', path.join(HERE, 'windows', 'todo', 'client.js')],
   ['/windows/workout/client.js', path.join(HERE, 'windows', 'workout', 'client.js')],
-  ['/windows/workout/percentile-model.js', path.join(HERE, 'windows', 'workout', 'percentile-model.js')],
-  ['/windows/workout/percentile-age.js', path.join(HERE, 'windows', 'workout', 'percentile-age.js')],
-  ['/windows/workout/percentile.js', path.join(HERE, 'windows', 'workout', 'percentile.js')],
   ['/windows/notes/client.js', path.join(HERE, 'windows', 'notes', 'client.js')],
   ['/windows/work/client.js', path.join(HERE, 'windows', 'work', 'client.js')],
 ]);
