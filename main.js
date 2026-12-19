@@ -30,7 +30,6 @@ function paintHome(){
  <section class="pane" data-card="todo"><h2><button data-go="todo">Today’s tasks</button></h2>${addBar('Add a task for today')}<div>${due.map(t=>rowHtml(t,true)).join('')||'<p class="sub">Nothing due today.</p>'}</div></section>
  <section class="pane" data-card="notes"><h2><button data-go="notes">Notes</button></h2><div class="stk">${liveN().slice(0,4).map((x,i)=>`<p style="--i:${i}">${esc(title(x))}</p>`).join('')||'<span class="sub">No notes yet.</span>'}</div></section>
  ${workCard()}`;
- drawWorkHome();
 }
 $('#home').addEventListener('click',e=>{const c=e.target.closest('[data-card]');if(!c)return;from=c.getBoundingClientRect();if(!e.target.closest('button,input,form,.row'))location.hash=c.dataset.card});
 function paint(){const a=document.body.dataset.app;if(a==='notes')paintNotes();else if(a==='workout'){if(bodyOn&&$('#prog.on'))showBody()}else if(a==='work'){if(!dlg.open)paintWork()}else if(!document.activeElement?.matches('input:not([type=checkbox]),textarea')){if(a==='home')paintHome();else paintTodo()}}
