@@ -50,28 +50,46 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 #dlg{transform:scale(.3);opacity:0;transition:transform .3s,opacity .3s,overlay .3s allow-discrete,display .3s allow-discrete}#dlg[open]{transform:none;opacity:1}@starting-style{#dlg[open]{transform:scale(.3);opacity:0}}
 .sl{display:block;width:100%;height:36px}
 #notes.on{display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto;padding:8px 16px 90px}
+/* desktop: the notes app takes up more of the screen (the room kept at each side is for the format tray on the right) */
+@media(min-width:801px){#notes.on{max-width:min(1240px,calc(100vw - 190px));padding:8px 24px 90px}#nt{font-size:18px}}
+/* All notes and Delete are pills */
+.npill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 18px;border:1px solid #58e0b055;border-radius:99px;background:#58e0b01f;color:var(--mint);font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s,transform .15s}
+.npill:hover{background:#58e0b033;border-color:#58e0b0aa}.npill:active{transform:scale(.95)}
+.npill-del{border-color:#ff7b7255;background:#ff7b7220;color:var(--coral)}.npill-del:hover{background:#ff7b7238;border-color:#ff7b72aa}
+.nkh{margin:10px 2px 0;font-size:12px}@media(hover:none){.nkh{display:none}}
 .ng{border-radius:14px;overflow:hidden;margin:6px 0 14px}.nr{display:block;width:100%;text-align:left;padding:12px 16px;border:0;border-bottom:1px solid #ffffff14;background:var(--t1);color:var(--ink);font:inherit;cursor:pointer}.nr small{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #nt{position:relative;width:calc(100% + 20px);margin:0 -10px;padding:0 10px;height:calc(100dvh - 180px);overflow-y:auto;-webkit-overflow-scrolling:touch;outline:0;background:none;color:var(--ink);font:inherit;font-size:17px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;caret-color:var(--mint)}
 #nt[data-empty]::before{content:attr(data-ph);position:absolute;color:var(--mute);pointer-events:none}
-/* commands in a note: the lines of a /command are shaded dark teal, a warning under it dark yellow, a problem dark red (the room for the shading is the 10px of padding on #nt) */
+/* commands in a note: a command being typed is dark teal, a valid one green, a warning under it dark yellow, a problem dark red (the room for the whole-line shading is the 10px of padding on #nt).
+   Lines completely inside a command get the whole-line shading (.cx); the part of a line that is inside a command is shaded with ::highlight, from where the command starts to where it stops. */
 #nt .cx{margin:0 -10px;padding:1px 10px 1px 7px;border-left:3px solid var(--cxb)}
 #nt .cx-s{border-top-left-radius:8px;border-top-right-radius:8px}#nt .cx-e{border-bottom-left-radius:8px;border-bottom-right-radius:8px}
 #nt .cx-cmd{--cxb:#58e0b0;background:#12342c;color:#d6f5e9}
+#nt .cx-ok{--cxb:#4ade80;background:#14532d;color:#bbf7d0}
+::highlight(ncmd){background-color:#12342c;color:#d6f5e9}
+::highlight(nok){background-color:#14532d;color:#bbf7d0}
 #nt .cx-warn{--cxb:#f2cf3d;background:#3a3210;color:#f6dc63}
 #nt .cx-err{--cxb:#ff7b72;background:#3d1b1d;color:#ff9a92}
+/* bullet and numbered lines (the mark is drawn here, it is not part of the text) and the divider made by the div command */
+#nt div[data-l]{position:relative;padding-left:1.7em}
+#nt div[data-l]::before{position:absolute;left:0;width:1.35em;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;pointer-events:none;-webkit-user-select:none;user-select:none}
+#nt div[data-l=b]::before{content:"\\2022";color:var(--mint)}
+#nt div[data-l=n]::before{content:attr(data-n) "."}
+#nt .cx[data-l]{padding-left:calc(7px + 1.7em)}#nt .cx[data-l]::before{left:7px}
+#nt hr{height:1px;margin:14px 0;border:0;background:#ffffff38}
 #nt h1{font-size:28px;line-height:1.25;letter-spacing:-.03em;font-weight:700;padding-bottom:2px}#nt b{font-weight:700}
 /* format tray: top right, level with the back arrow. Phones: the 3-line button opens it as a floating window. */
-#nfmt{position:fixed;z-index:60;top:calc(17px + var(--vt,0px));right:28px;display:flex;align-items:center;gap:8px}#nfmt[hidden],body:not([data-app=notes]) #nfmt{display:none}
+#nfmt{position:fixed;z-index:60;top:calc(17px + var(--vt,0px));right:28px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}#nfmt[hidden],body:not([data-app=notes]) #nfmt{display:none}
 .nfm-menu,.nfm-tray{border:1px solid #ffffff24;background:#10241ad6;background:color-mix(in srgb,var(--t2) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 20px #0006,inset 0 1px 0 #ffffff14;color:var(--ink)}
 .nfm-menu{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border-radius:50%;cursor:pointer;transition:transform .15s,border-color .2s}
 .nfm-menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .nfm-menu:hover{border-color:#58e0b066}.nfm-menu:active{transform:scale(.92)}
-.nfm-tray{display:none;order:-1;align-items:center;gap:2px;height:44px;padding:4px 6px;border-radius:99px}
+.nfm-tray{display:none;order:1;flex-direction:column;align-items:center;gap:2px;width:48px;padding:6px 4px;border-radius:24px}
 #nfmt.open .nfm-tray{display:flex;animation:nfin .22s cubic-bezier(.2,.9,.3,1)}
-@keyframes nfin{from{opacity:0;transform:translateX(10px) scale(.96)}}
+@keyframes nfin{from{opacity:0;transform:translateY(-10px) scale(.96)}}
 .nfm-tray button{display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--mute);font:inherit;font-size:16px;cursor:pointer;transition:background .15s,color .15s}
 .nfm-tray button:hover{background:#ffffff14;color:var(--ink)}.nfm-tray button.on{background:#58e0b026;color:var(--mint)}
-.nfm-sep{width:1px;height:20px;margin:0 6px;background:#ffffff33}
+.nfm-sep{width:22px;height:1px;margin:6px 0;background:#ffffff33}
 .wko-card{position:fixed;z-index:270;top:calc(72px + env(safe-area-inset-top));left:50%;translate:-50% 0;width:min(430px,calc(100% - 24px));max-height:calc(100dvh - 110px);overflow:auto;padding:16px 18px;border:1px solid #58e0b066;border-radius:22px;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 18px 50px #000a;animation:wkoin .35s cubic-bezier(.3,1.4,.5,1)}
 @keyframes wkoin{from{opacity:0;transform:translateY(-16px) scale(.94)}}
 .wko-card .wh{display:block;font-size:17px;letter-spacing:-.02em}.wko-card p{margin:6px 0;font-size:13px;color:var(--mute)}
@@ -81,8 +99,8 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 .wko-card .note.bad{background:#3d1b1d;color:#ff9a92;border-left:3px solid #ff7b72}
 @media(max-width:800px){
  #nfmt{top:calc(12px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right))}
- .nfm-tray{position:fixed;top:calc(66px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right));height:auto;padding:8px;gap:4px;border-radius:20px;background:var(--t2);box-shadow:0 14px 40px #000a}
- .nfm-tray button{min-width:46px;height:46px;font-size:18px}.nfm-sep{height:26px}
+ .nfm-tray{position:fixed;top:calc(66px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right));width:auto;padding:8px;gap:4px;border-radius:20px;background:var(--t2);box-shadow:0 14px 40px #000a}
+ .nfm-tray button{min-width:46px;height:46px;font-size:18px}.nfm-sep{width:26px}
  #nfmt.open .nfm-tray{animation:nfinm .24s cubic-bezier(.2,.9,.3,1)}
 }
 @keyframes nfinm{from{opacity:0;transform:translateY(-8px) scale(.94)}}

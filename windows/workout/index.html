@@ -143,6 +143,7 @@ body.lx-undo-on .sbar{top:calc(66px + env(safe-area-inset-top,0px))}
 .xname.static{cursor:default}
 /* the name and the note about the machine sit side by side (the note is blue); press and hold the name for the menu */
 #list button[data-e]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.holding{opacity:.6}
 .xtitle{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px}
 .xtitle .xname{flex:0 1 auto}
 .xnote{min-width:0;font-size:13px;font-weight:600;line-height:1.3;color:#6db6ff;overflow-wrap:anywhere}
@@ -547,20 +548,23 @@ const noteMap=()=>{try{const m=JSON.parse(localStorage.getItem(LS_NOTES));return
 const noteFor=name=>{const v=noteMap()[key(name)];return typeof v==='string'?v:''};
 function noteSave(name,text){try{const m=noteMap(),k=key(name);if(text)m[k]=text;else delete m[k];localStorage.setItem(LS_NOTES,JSON.stringify(m))}catch(e){}}
 const seedNotes=()=>{if(SES)SES.ex.forEach(x=>{if(x.note&&!noteFor(x.name))noteSave(x.name,x.note)})};
-// ----- press and hold: fn(element) runs after `ms` of holding still on something matching `sel`; the click that follows the hold is swallowed -----
+// ----- press and hold: fn(element) runs after `ms` of holding still on something matching `sel`; the click that ends the hold is swallowed, however long the hold lasted -----
+// While you hold, the element dims a little so you can see it is working. Moving more than 12px (scrolling, dragging) cancels the hold.
 let lxHeldAt=0;
 function onHold(root,sel,fn,ms=500){
- let t=0,sx=0,sy=0,el=null;
- const stop=()=>{clearTimeout(t);t=0;el=null};
+ let t=0,sx=0,sy=0,el=null,id=null,dim=0,swallow=false;
+ const stop=()=>{clearTimeout(t);clearTimeout(dim);t=dim=0;if(el)el.classList.remove('holding');el=null;id=null};
  root.addEventListener('pointerdown',e=>{
-  if(e.button>0)return;
+  swallow=false;
+  if(e.button>0||e.isPrimary===false)return;
   const b=e.target.closest(sel);if(!b||!root.contains(b))return;
-  stop();el=b;sx=e.clientX;sy=e.clientY;
-  t=setTimeout(()=>{const x=el;stop();lxHeldAt=performance.now();fn(x)},ms);
+  stop();el=b;id=e.pointerId;sx=e.clientX;sy=e.clientY;
+  dim=setTimeout(()=>{if(el)el.classList.add('holding')},140);
+  t=setTimeout(()=>{const x=el;stop();lxHeldAt=performance.now();swallow=true;try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}fn(x)},ms);
  });
- root.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)stop()});
- for(const n of['pointerup','pointercancel','pointerleave'])root.addEventListener(n,stop);
- root.addEventListener('click',e=>{if(performance.now()-lxHeldAt<700&&e.target.closest(sel)){e.stopImmediatePropagation();e.preventDefault()}},true);
+ root.addEventListener('pointermove',e=>{if(t&&e.pointerId===id&&Math.hypot(e.clientX-sx,e.clientY-sy)>12)stop()});
+ for(const n of['pointerup','pointercancel'])root.addEventListener(n,e=>{if(e.pointerId===id)stop()});
+ root.addEventListener('click',e=>{if(swallow&&e.target.closest(sel)){swallow=false;e.stopImmediatePropagation();e.preventDefault()}},true);
  root.addEventListener('dragstart',e=>{if(t&&e.target.closest?.(sel))stop()});
 }
 const mkEx=(name,refD)=>{const L=refD>=0?setsOn(name,refD):[],n=noteFor(name);return{name,refD,...(n?{note:n}:{}),ss:[0,1,2].map(i=>{const s=L[i]||L.at(-1);return{w:s?s.w:null,r:null}})}};
