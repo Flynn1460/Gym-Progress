@@ -1,21 +1,15 @@
 'use strict';
-// ---------- work tracker: "Work complete" and "TT/I", one entry per day ----------
-// An entry is {id:'YYYY-MM-DD', w:<Work complete or null>, t:<TT/I or null>, u:<time of last change>, x:1 once deleted}. They sync like notes and measurements (work.json on the server).
-// Averages are per calendar day from the first entry, so days with nothing logged count as zero. Change the labels or colours here.
-// The numbers are stored as decimal hours (1.5 = 1h 30m). WU is how many minutes one stored unit is, so if the saved numbers ever mean something else, change it here.
 const WK={w:{name:'Work complete',col:'#58e0b0'},t:{name:'TT/I',col:'#e98e73'}},WU=60;
 const wMin=v=>Math.round(v*WU),wStore=m=>+(m/WU).toFixed(4);
-const wDHM=m=>{m=Math.max(0,Math.round(m));return`${Math.floor(m/1440)}d ${pad2(Math.floor(m%1440/60))}h ${pad2(m%60)}m`}; // totals: Dd HHh MMm
-const wHM=m=>{m=Math.max(0,Math.round(m));return`${pad2(Math.floor(m/60))}h ${pad2(m%60)}m`}; // averages: HHh MMm
-// the largest tick for a y axis with four steps, rounded up to a tidy number
+const wDHM=m=>{m=Math.max(0,Math.round(m));return`${Math.floor(m/1440)}d ${pad2(Math.floor(m%1440/60))}h ${pad2(m%60)}m`};
+const wHM=m=>{m=Math.max(0,Math.round(m));return`${pad2(Math.floor(m/60))}h ${pad2(m%60)}m`};
 const wTop=hi=>{const raw=Math.max(hi,1e-9)/4,p=10**Math.floor(Math.log10(raw));return 4*[1,2,2.5,3,5,10].find(k=>k*p>=raw)*p};
 let wSel='both',wView='day',wRange='all';
 const wnf=new Intl.NumberFormat('en-GB',{maximumFractionDigits:2}),wnf1=new Intl.NumberFormat('en-GB',{maximumFractionDigits:1}),wf=v=>wnf.format(v),wa=v=>wnf1.format(v),fTick=dateFormat({day:'numeric',month:'short'});
 const wRows=()=>W.filter(e=>!e.x).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-// everything the window shows for one time range: the entries in it, and per series the points, running total, total and average per day
 function wData(range=wRange){
  const all=wRows();if(!all.length)return null;
- const latest=dn(all.at(-1).id),first=dn(all[0].id),nd=range==='1m'?30:range==='3m'?92:range==='1y'?365:Infinity,from=latest-nd+1; // -Infinity for all time
+ const latest=dn(all.at(-1).id),first=dn(all[0].id),nd=range==='1m'?30:range==='3m'?92:range==='1y'?365:Infinity,from=latest-nd+1;
  const rows=all.filter(e=>dn(e.id)>=from),S={};
  for(const k of['w','t']){
   const pts=rows.filter(e=>e[k]!=null).map(e=>({t:dn(e.id),v:e[k]})),fe=all.find(e=>e[k]!=null),total=pts.reduce((a,p)=>a+p.v,0),
@@ -47,8 +41,6 @@ function drawWork(anim){
  const tot=wView==='total',ks=V.keys.filter(k=>V.S[k].n),both=ks.length>1;
  if(!ks.length){box.innerHTML='<p class="empty">Nothing logged for this in the chosen period.</p>';return}
  const m={l:cw<460?42:52,r:cw<460?16:30,t:22,b:34};
- // x runs from the first entry (or the start of the chosen range) to the latest entry; y starts at zero.
- // When both series are shown they share ONE y scale (the larger of the two sets the top), so the two lines can be compared directly.
  const x0=Math.max(V.from,V.first),x1=Math.max(V.latest,x0+1),X=t=>m.l+(t-x0)/(x1-x0)*(cw-m.l-m.r);
  const sc={},ptsOf=k=>tot?V.S[k].cum:V.S[k].pts;
  const shared=both?wTop(Math.max(...ks.flatMap(k=>ptsOf(k).map(p=>p.v)),0)||1):0;
@@ -68,7 +60,6 @@ function drawWork(anim){
   if(!both&&pts.length>1)body+=`<path d="${L}L${X(pts.at(-1).t).toFixed(1)} ${ch-m.b}L${X(pts[0].t).toFixed(1)} ${ch-m.b}Z" fill="url(#wg${k})" class="ar${anim?' an':''}"/>`;
   body+=`<path d="${L}" pathLength="1" class="ln${anim?' an':''}" style="stroke:${col}"/>`;
   if(pts.length<=45)body+=pts.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v,tp).toFixed(1)}" r="2.6" class="dt${anim?' an':''}" style="fill:${col}"/>`).join('');
-  // dashed line at the average per day (daily graph only)
   const s=V.S[k],ya=Y(s.avg,tp);
   if(!tot&&s.avg>0&&s.avg<=tp)body+=`<path d="M${m.l} ${ya}H${cw-m.r}" class="wavg" style="stroke:${col}"/>${both?'':`<text x="${cw-m.r-4}" y="${ya-5}" text-anchor="end" class="ax" style="fill:${col}">avg ${wa(s.avg)}</text>`}`;
  });
@@ -89,8 +80,6 @@ function drawWork(anim){
  };
  box.onpointerleave=ev=>{if(ev.pointerType==='mouse'){tip.style.opacity=0;hvs.forEach(h=>h.style.opacity=0)}};
 }
-// the entry table: one row per day, starting from yesterday. Enter (or "Day before") adds the day before.
-// Each box pair is hours + minutes; a pair with both boxes empty means nothing logged for that day. Days that already have an entry open with its values in place.
 function workEntry(){
  const saved=new Map(wRows().map(e=>[e.id,e])),iso=n=>new Date(n*864e5).toISOString().slice(0,10),fWd=dateFormat({weekday:'short'});
  let last=iso(dn(todayISO())-1);
@@ -107,10 +96,9 @@ function workEntry(){
  <button type="button" class="btn alt" id="wnext">Day before ↵</button></div>`;
  const root=dlg.querySelector('.wt'),body=root.querySelector('tbody');
  const goto=tr=>{const i=tr.querySelector('input');i.focus({preventScroll:true});i.select();tr.scrollIntoView({block:'nearest'})};
- // from a row: the next row down (an earlier day), made first if this was the last one
  const advance=tr=>{let nx=tr.nextElementSibling;if(!nx){last=iso(dn(last)-1);body.insertAdjacentHTML('beforeend',row(last));nx=body.lastElementChild}goto(nx)};
  root.addEventListener('input',e=>{if(e.target.matches('.wc .fi'))e.target.value=e.target.value.replace(/\D/g,'')});
- root.addEventListener('click',e=>{if(e.target.matches('.wc .fi'))e.target.select()}); // typing replaces what is there (Tab already selects it)
+ root.addEventListener('click',e=>{if(e.target.matches('.wc .fi'))e.target.select()});
  root.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('.wc .fi')){e.preventDefault();advance(e.target.closest('tr'))}});
  root.querySelector('#wnext').onclick=()=>advance(body.lastElementChild);
  root.querySelector('#wcan').onclick=()=>dlg.close();
@@ -119,7 +107,7 @@ function workEntry(){
   body.querySelectorAll('tr').forEach(tr=>{
    const id=tr.dataset.id,old=saved.get(id),val=k=>{const[h,m]=['h','m'].map(p=>tr.querySelector(`[data-k=${k}][data-p=${p}]`).value.trim());return h===''&&m===''?null:wStore((+h||0)*60+(+m||0))};
    const w=val('w'),t=val('t');
-   if(old){if(w==null&&t==null)gone.push(old);else if(mm(w)!==mm(old.w)||mm(t)!==mm(old.t))upd.push({id,w,t,u:now})} // untouched saved days are left exactly as they were
+   if(old){if(w==null&&t==null)gone.push(old);else if(mm(w)!==mm(old.w)||mm(t)!==mm(old.t))upd.push({id,w,t,u:now})}
    else if(w!=null||t!=null)upd.push({id,w,t,u:now});
   });
   dlg.close();
@@ -134,7 +122,6 @@ $('#wlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dat
 $('#wrange').onclick=e=>{const b=e.target.closest('[data-range]');if(b){wRange=b.dataset.range;paintWork()}};
 $('#wview').onclick=e=>{const b=e.target.closest('[data-view]');if(b){wView=b.dataset.view;paintWork(true)}};
 addEventListener('resize',()=>{if($('#work.on'))requestAnimationFrame(()=>drawWork())});
-// home card: the graph is drawn after paintHome() (main.js) has put the card on the page, and again whenever its box changes size
 let wHomeRO;
 function drawWorkHome(){
  wHomeRO?.disconnect();
@@ -160,5 +147,5 @@ function drawWorkHome(){
 }
 function workCard(){
  const V=wData('1y'),stat=k=>{const s=V.S[k];return`<div><span class="sub"><i class="wdot" style="background:${WK[k].col}"></i>${WK[k].name}</span><b style="color:${WK[k].col}">${wDHM(wMin(s.total))}</b><span class="sub">${wHM(wMin(s.avg))} a day</span></div>`};
- return`<section class="pane wkc" data-card="work"><h2><button data-go="work">Work</button></h2>${V?`<div class="wkh">${stat('w')}${stat('t')}</div><div id="whome"></div><p class="sub">${V.from>V.first?'Last 12 months':'All time, since '+dstr(V.first)}. Last entry ${dstr(V.latest)}.</p>`:'<p class="sub">No entries yet. Open it to log the first one.</p>'}</section>`;
+ return`<section class="pane wkc" data-card="work"><div class="wkc-l"><h2><button data-go="work">Work</button></h2>${V?`<div class="wkh">${stat('w')}${stat('t')}</div><p class="sub">${V.from>V.first?'Last 12 months':'All time, since '+dstr(V.first)}. Last entry ${dstr(V.latest)}.</p>`:'<p class="sub">No entries yet. Open it to log the first one.</p>'}</div>${V?'<div id="whome"></div>':''}</section>`;
 }

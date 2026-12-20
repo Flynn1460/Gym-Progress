@@ -1,16 +1,10 @@
-/* Strength percentile model (male), copied from the bench-press-percentile mini app (script.js).
-   Pure maths, DOM-free, so it can be tested in Node (see test/percentile.test.cjs).
-   Changes from the mini app, all so that exercises whose standards can be zero or negative (assisted pull-ups, dips)
-   can be scored: a fitted SHIFT c is added before the square-root transform (c = 0 for ordinary lifts, so those
-   results are unchanged), and the Strength Level table reader accepts signs and a trailing "kg". */
 (function (root) {
 'use strict';
 const P = [0.05, 0.2, 0.5, 0.8, 0.95];
 const CATS = ['Beginner', 'Novice', 'Intermediate', 'Advanced', 'Elite'];
 const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
 
-/* ============ STATS ============ */
-function Phi(z) { // normal CDF, Abramowitz-Stegun 7.1.26 erf (|err| < 1.5e-7)
+function Phi(z) {
   const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
   const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
   return z >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y);
@@ -24,16 +18,13 @@ const BoxCox = {
   T: x => 2 * (Math.sqrt(Math.max(x, 1e-9)) - 1),
   Ti: y => Math.max(0, (y / 2 + 1) ** 2)
 };
-function fitRow(x, c = 0) { // c: shift added to every value before the transform (0 for ordinary lifts)
+function fitRow(x, c = 0) {
   const q = P.map(BoxCox.q), t = x.map(v => BoxCox.T(v + c)), mq = mean(q), mt = mean(t);
   let sxy = 0, sxx = 0; q.forEach((v, i) => { sxy += (v - mq) * (t[i] - mt); sxx += (v - mq) ** 2; });
   const sg = sxy / sxx; return { mu: mt - sg * mq, sg };
 }
-const quant = (f, p) => BoxCox.Ti(f.mu + f.sg * BoxCox.q(p)); // value in the shifted domain (x + c)
+const quant = (f, p) => BoxCox.Ti(f.mu + f.sg * BoxCox.q(p));
 const cdfOf = (f, y) => y <= 0 ? 0 : BoxCox.G((BoxCox.T(y) - f.mu) / f.sg);
-// Standards that reach zero or below (assisted pull-ups, dips) cannot go through a square root as they are. Choose the shift c
-// (per exercise, one value for every bodyweight row) that makes the five published levels fit best, scanning from just above
-// the lowest published value upwards. Returns 0 when every value is already positive, so ordinary lifts are untouched.
 function fitShift(table) {
   const rows = table.map(r => r.slice(1)), lowest = Math.min(...rows.flat());
   if (lowest > 0) return 0;
@@ -45,20 +36,10 @@ function fitShift(table) {
   return best;
 }
 
-/* ============ INTERPOLATION ============ */
-// Piecewise-linear; beyond the ends the end segment is extended (flagged "extrapolated" in the UI).
 function lerpAt(xs, ys, x) {
   const n = xs.length, idx = xs.findIndex(v => v > x), i = idx < 0 ? n - 2 : Math.max(0, idx - 1);
   return ys[i] + (x - xs[i]) / (xs[i + 1] - xs[i]) * (ys[i + 1] - ys[i]);
 }
-/* ============ AGE MODEL ============
-   Works on ln(a), a = strength factor = 1/multiplier (multiplier = what a lift is worth at the adult baseline).
-   * Knots: user-supplied youth multipliers, adult table ratios, and 1.0 at 25 (baseline 25-40).
-   * Inside the knots: monotone cubic Hermite (Fritsch-Butland), so published points are hit exactly
-     and the curve can be read at any year+month.
-   * Outside the knots: a generalised-normal tail  ln a = -(d/s)^k, d = distance from the baseline edge,
-     fitted by OLS on ln(-ln a) vs ln d (left: knots <=20 vs edge 25; right: knots >=50 vs edge 40),
-     anchored to the end knot so the curve stays continuous. This is how age 13 is predicted. */
 function AgeModel(data) {
   const ref = data.byAge.find(a => a.age === 30).v, K = [];
   (data.youthMultipliers || []).forEach(([age, m]) => K.push({ age, la: -Math.log(m), src: 'given' }));
@@ -103,11 +84,6 @@ function AgeModelFromFactors(minAge, step, factors) {
   };
 }
 
-/* ============ ENGINE: P(1RM | age, bodyweight) ============
-   X(age,bw) = a(age) * X_ref(bw),  X_ref(bw) ~ fitted transformed-normal with mu(bw), sigma(bw) interpolated.
-   a(age) = 1/multiplier from AgeModel (year+month resolution). The strength DISTRIBUTION comes only from the
-   bodyweight table; age is only a scale. Assumes the bodyweight table is for the 25-40 baseline and that age and
-   bodyweight do not interact - the marginal tables cannot test that.                      */
 function Engine(data, ageModel) {
   const rows = data.byBodyweight.map(r => ({ bw: r[0], v: r.slice(1) }));
   const calculationRows = (data.calculationRows || data.byBodyweight).map(r => ({ bw: r[0], v: r.slice(1) }));
@@ -122,7 +98,6 @@ function Engine(data, ageModel) {
     const mu = lerpAt(bws, fits.map(f => f.mu), bw);
     const sg = Math.max(lerpAt(bws, fits.map(f => f.sg), bw), 0.25 * Math.min(...fits.map(f => f.sg)));
     const a = ageFactor(age), f = { mu, sg };
-    // age scales the (shifted) strength measure; with shift = 0 this is exactly the mini app's x * a
     const quantile = p => a * quant(f, p) - shift;
     return { a, quantile, thr: P.map(quantile), cdf: x => cdfOf(f, (x + shift) / a),
       status: { bw: bodyweightStatus(bw), age: ageModel.status(age) } };
@@ -141,29 +116,47 @@ function parseStrengthLevelStandards(html, source) {
   const clean = text => text.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
     .replace(/\s+/g, ' ').trim();
-  function readTable(panelId, firstColumn) {
-    const panel = html.match(new RegExp(`<div\\b[^>]*id=["']${panelId}["'][^>]*>([\\s\\S]*?)<\\/div>`, 'i'));
-    const table = panel && panel[1].match(/<table\b[^>]*>([\s\S]*?)<\/table>/i);
-    if (!table) throw new Error(`Could not find the ${firstColumn.toLowerCase()} standards table on that page.`);
-    const header = table[1].match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/i);
+  function tableRows(tableHtml, firstColumn) {
+    const header = tableHtml.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/i);
     const labels = header ? [...header[1].matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/gi)].map(m => clean(m[1]).toLowerCase()) : [];
     if (labels.length !== 6 || !labels[0].includes(firstColumn.toLowerCase()) ||
-        !['beg', 'nov', 'int', 'adv', 'elite'].every((value, i) => labels[i + 1].includes(value))) {
-      throw new Error(`The ${firstColumn.toLowerCase()} table has an unsupported layout.`);
-    }
-    const body = table[1].match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i);
+        !['beg', 'nov', 'int', 'adv', 'elite'].every((value, i) => labels[i + 1].includes(value))) return null;
+    const body = tableHtml.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i);
     const rows = body ? [...body[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)] : [];
     return rows.map(row => {
       const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m => clean(m[1]));
       if (cells.length !== 6) return null;
       const values = cells.map(value => Number(value.replace(/,/g, '').replace(/[\u2212\u2013]/g, '-').replace(/\s*kg\b/i, '').replace(/^\+/, '').trim()));
-      return values.every(Number.isFinite) && values[0] > 0 ? values : null; // bodyweight must be positive; levels may be zero or negative (assisted work)
+      return values.every(Number.isFinite) && values[0] > 0 ? { values, signed: cells.slice(1).some(c => /^\s*\+/.test(c)) } : null;
     }).filter(Boolean);
   }
-  const byBodyweight = readTable('tabs-by-weight-and-age-panel-1', 'BW');
-  if (byBodyweight.length < 5) {
+  function readTable(panelId, firstColumn) {
+    const panel = html.match(new RegExp(`<div\\b[^>]*id=["']${panelId}["'][^>]*>([\\s\\S]*?)<\\/div>`, 'i'));
+    const table = panel && panel[1].match(/<table\b[^>]*>([\s\S]*?)<\/table>/i);
+    if (!table) throw new Error(`Could not find the ${firstColumn.toLowerCase()} standards table on that page.`);
+    const rows = tableRows(table[1], firstColumn);
+    if (!rows) throw new Error(`The ${firstColumn.toLowerCase()} table has an unsupported layout.`);
+    return rows;
+  }
+  function bodyweightTable() {
+    for (const t of html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)) {
+      const rows = tableRows(t[1], 'BW');
+      if (rows && rows.length >= 5 && rows.some(r => r.signed)) return rows;
+    }
+    return null;
+  }
+  let rows = null, firstError = null;
+  try { rows = readTable('tabs-by-weight-and-age-panel-1', 'BW'); } catch (error) { firstError = error; }
+  if (!rows || rows.length < 5 || !rows.some(r => r.signed)) {
+    const bw = bodyweightTable();
+    if (bw) rows = bw;
+  }
+  if (!rows && firstError) throw firstError;
+  if (!rows || rows.length < 5) {
     throw new Error('That page does not contain enough male bodyweight standards to calculate.');
   }
+  const bodyweightRelative = rows.some(r => r.signed);
+  const byBodyweight = rows.map(r => bodyweightRelative ? [r.values[0], ...r.values.slice(1).map(v => Math.round((r.values[0] + v) * 100) / 100)] : r.values);
   const title = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const exercise = title ? clean(title[1]).replace(/\s+Standards(?:\s+\(kg\))?.*$/i, '') : '';
   return {
@@ -174,6 +167,7 @@ function parseStrengthLevelStandards(html, source) {
       unit: 'kg',
       sex: 'male',
       metric: `${exercise || 'Exercise'} one-rep max`,
+      bodyweightRelative,
       exercise: exercise || 'Exercise',
       percentiles: [5, 20, 50, 80, 95],
       categories: CATS.slice(),

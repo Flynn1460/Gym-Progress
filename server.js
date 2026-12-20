@@ -39,6 +39,9 @@ const APP_SCRIPTS = new Map([
   ['/main.js', path.join(HERE, 'main.js')],
   ['/windows/todo/client.js', path.join(HERE, 'windows', 'todo', 'client.js')],
   ['/windows/workout/client.js', path.join(HERE, 'windows', 'workout', 'client.js')],
+  ['/windows/workout/percentile-model.js', path.join(HERE, 'windows', 'workout', 'percentile-model.js')],
+  ['/windows/workout/percentile-age.js', path.join(HERE, 'windows', 'workout', 'percentile-age.js')],
+  ['/windows/workout/percentile.js', path.join(HERE, 'windows', 'workout', 'percentile.js')],
   ['/windows/notes/client.js', path.join(HERE, 'windows', 'notes', 'client.js')],
   ['/windows/work/client.js', path.join(HERE, 'windows', 'work', 'client.js')],
 ]);
@@ -58,11 +61,8 @@ const SESSION_MS = 12 * 60 * 60 * 1000;
 const DEVICE_MS = 400 * 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
-// A session in progress autosaves every few seconds; log those saves once per this long, not every time.
 const DRAFT_LOG_MS = 15 * 60 * 1000;
-// A full access log is renamed to Access_Log_<time>.xlsx and a new one started, so writing it never gets slow.
 const ACCESS_LOG_MAX_ROWS = 2000;
-// Responses smaller than this aren't worth compressing.
 const COMPRESS_MIN_BYTES = 1024;
 const sessions = new Map();
 const loginFailures = new Map();
@@ -195,7 +195,6 @@ function clearAuthCookies() {
   ];
 }
 
-// Changes whenever a file is edited or replaced, including by another program such as Excel.
 async function fileVersion(file) {
   try {
     const stat = await fs.promises.stat(file);
@@ -206,8 +205,7 @@ async function fileVersion(file) {
   }
 }
 
-// The log stays in memory between writes; it is only re-read if the file changed on disk.
-let accessBatch = null; // rows waiting for the next write
+let accessBatch = null;
 
 function addAccessSheet(workbook) {
   const sheet = workbook.addWorksheet('Access Log');
@@ -257,8 +255,6 @@ async function flushAccessLog(rows) {
   }
 }
 
-// Requests that arrive while the log is being written share the next write.
-// Each one still waits until its own row is saved.
 function writeAccessLog(entry) {
   if (!accessBatch) {
     const rows = [];
@@ -318,12 +314,12 @@ async function workoutData() {
   return workbookService.readWorkout();
 }
 
-const fileCache = new Map(); // path -> { version, body, etag }
+const fileCache = new Map();
 async function staticFile(file) {
   const version = await fileVersion(file);
   let entry = fileCache.get(file);
   if (!entry || entry.version !== version) {
-    const body = await fs.promises.readFile(file); // a missing file still fails with ENOENT
+    const body = await fs.promises.readFile(file);
     entry = { version, body, etag: `W/"${hash(body).slice(0, 32)}"` };
     fileCache.set(file, entry);
   }
@@ -338,7 +334,6 @@ const readDraft = workbookService.readDraft;
 const saveDraft = workbookService.saveDraft;
 const { syncDocs } = syncService;
 
-// Merges by id, newest change wins. Also counts devices seen in the last 40 seconds.
 let lastSyncLog = 0;
 
 function writeWorkout(operation) {
@@ -357,8 +352,7 @@ const encoders = {
   br: promisify(zlib.brotliCompress),
   gzip: promisify(zlib.gzip),
 };
-// Cached buffers (pages, scripts, workout data) are only compressed once.
-const compressed = new WeakMap(); // Buffer -> { br?: Promise<Buffer>, gzip?: Promise<Buffer> }
+const compressed = new WeakMap();
 
 function compress(data, encoding) {
   let variants = compressed.get(data);
@@ -385,7 +379,6 @@ async function send(response, status, body, contentType = 'application/json; cha
   }
   response.writeHead(status, {
     'Content-Type': contentType,
-    // A 304 has no body; a length of 0 would misdescribe the cached copy.
     ...(status === 304 ? {} : { 'Content-Length': data.length }),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
@@ -416,7 +409,6 @@ async function handleRequest(request, response) {
     contentType = type;
     headers = extraHeaders;
   };
-  // Pages and scripts: the browser keeps a copy but must check back every time (sign-in is checked first).
   const replyFile = async (file, type) => {
     const { body: fileBody, etag } = await staticFile(file);
     const cacheHeaders = { ETag: etag, 'Cache-Control': 'private, no-cache' };
