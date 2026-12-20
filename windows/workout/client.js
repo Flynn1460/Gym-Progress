@@ -96,7 +96,17 @@ function measure(){
  dlg.onclose=()=>{dlg.oninput=dlg.onchange=null;if(dlg.returnValue!=='save')return;B=merge(B,[{id:$('#md').value,w:+(+$('#mw').value).toFixed(2),h:+$('#mh').value,u:Date.now()}]);dirty=true;keep();sesNote='<div class="note ok">Measurements saved.</div>';paintSes();success();toast('Measurements saved')};
  dlg.showModal();
 }
-var bodyOn=false,relOn=false,absOn=true; // strength graphs: absolute is on by default
+var bodyOn=false,relOn=false,absOn=true,pctOn=false; // strength graphs: absolute is on by default
+function strengthView(){
+ const load=!!cur?.load,v={abs:!load||absOn,rel:load&&relOn,pct:load&&pctOn&&!!window.PCT?.linked(cur.e)};
+ if(!v.abs&&!v.rel&&!v.pct)v.abs=true;
+ return v;
+}
+function syncStrength(){
+ const v=strengthView(),pc=$('#strength [data-view=pct]');
+ if(pc)pc.hidden=!(cur?.load&&window.PCT?.linked(cur.e));
+ $$('#strength button').forEach(b=>{const on=!!v[b.dataset.view];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+}
 const line=(pts,col,unit)=>`<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${col}"${pts.length>1?' class="pd"':''}><title>${dstr(p[2])}: ${p[3].toFixed(2)} ${unit}</title></circle>`).join('')}`;
 function series(data,X,h,col,unit,x){const v=data.map(p=>p[1]),lo=Math.min(...v),hi=Math.max(...v),Y=y=>h-36-(y-lo)/(hi-lo||1)*(h-62);
  return line(data.map(([d,y])=>[X(d),Y(y),d,y]),col,unit)+[...new Set([lo,(lo+hi)/2,hi])].map(y=>`<text x="${x}" y="${Y(y)+4}" fill="${col}" font-size="11">${y.toFixed(1)}</text>`).join('')}
@@ -111,14 +121,13 @@ function bodyChart(){
 function showBody(){bodyOn=true;cur=null;$('#gapbox').hidden=true;const c=meas().at(-1);$$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.body!==undefined));
  $('#exname').textContent='Weight & height';$('#meta').innerHTML='<span style="color:#58e0b0">Weight (kg), left</span> and <span style="color:#cde58a">height (in), right</span>';
  $('#stats').innerHTML=`<div><b>${c.w.toFixed(2)} kg</b><span>Weight</span></div><div><b>${c.h.toFixed(2)} in</b><span>Height</span></div>`;$('.predict').style.display='none';$('#strength').hidden=true;draw()}
-function relOverlay(X,m,w,h){if(!relOn||!absOn||!cur?.load)return'';const latest=cur.pts.at(-1)?.t||today,cut=window.progressRange==='year'?latest-365:window.progressRange==='3month'?latest-92:-Infinity;const d=cur.pts.filter(p=>p.t>=cut).map(p=>{const b=bodyAt(p.t);return b&&[p.t,p.y/b*100]}).filter(Boolean);return d.length?series(d,X,h,'#92d3af','% of bodyweight',w-m.r+8):''}
-// Absolute / Relative buttons toggle independently (both on = overlay); one always stays on
+// Strength graph toggles work independently; at least one visible graph stays on.
 $('#strength').onclick=e=>{
- const b=e.target.closest('[data-view]');if(!b)return;const rel=b.dataset.view==='rel';
- if(rel?relOn&&!absOn:absOn&&!relOn)return shake(b);
- if(rel)relOn=!relOn;else absOn=!absOn;
- $$('#strength button').forEach(x=>{const on=x.dataset.view==='rel'?relOn:absOn;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
- paintHead();draw();
+ const b=e.target.closest('[data-view]');if(!b||!cur)return;const k=b.dataset.view,v=strengthView();
+ if(v[k]&&Object.values(v).filter(Boolean).length===1)return shake(b);
+ absOn=v.abs;relOn=v.rel;pctOn=v.pct;
+ if(k==='rel')relOn=!v.rel;else if(k==='abs')absOn=!v.abs;else if(k==='pct')pctOn=!v.pct;
+ syncStrength();paintHead();draw();
 };
 
 // ---------- rename an exercise everywhere in the workbook ----------
@@ -134,9 +143,9 @@ function onDouble(root,sel,nameOf,fn){
 }
 onDouble($('#list'),'button[data-e]>span:first-child',el=>el.closest('button').dataset.e,n=>xrOpen({name:n}));
 onDouble(dlg,'#sd .xname.static',el=>el.textContent.trim(),n=>xrOpen({name:n}));
-// holding a name in the Progress list opens the same rename dialog (onHold is in index.html); the click that ends the hold does not select the exercise
-onHold($('#list'),'button[data-e]',b=>xrOpen({name:b.dataset.e}));
-$('#list').addEventListener('contextmenu',e=>{if(e.pointerType==='touch'&&e.target.closest('button[data-e]'))e.preventDefault()});
+// Long-press and right-click share the options menu; double-click still opens rename directly.
+onHold($('#list'),'button[data-e]',b=>window.PCT?.menu(b));
+$('#list').addEventListener('contextmenu',e=>{const b=e.target.closest('button[data-e]');if(!b)return;e.preventDefault();lxHeldAt=performance.now();window.PCT?.menu(b,e.button===2?e:null)});
 const isoOf=d=>new Date(d*864e5).toISOString().slice(0,10);
 function xrOpen(o){
  if(!rows||!rows.some(r=>r.e===o.name))return;
@@ -170,11 +179,13 @@ function xrOpen(o){
    await load();
    // a note about the machine follows a full rename (not a rename of only part of the history)
    let movedNote='';if(o.min==null&&o.max==null&&!noteFor(to)){movedNote=noteFor(o.name);if(movedNote){noteSave(to,movedNote);noteSave(o.name,'')}}
+   const movedLink=o.min==null&&o.max==null&&!!window.PCT?.move(o.name,to);
+   if(movedLink)$$('#list button[data-e]').forEach(b=>window.PCT.paintBadge(b));
    const reselect=name=>{if(name&&rows.some(r=>r.e===name))pick(name)};
    reselect(o.part==='old'?sel:sel===o.name?to:sel);
    if(calDay)dayInfo(+calDay);
    success();toast(`Renamed ${res.renamed} record${res.renamed===1?'':'s'} to ${to}`);
-   lxUndoAdd(`Renamed ${o.name}`,async()=>{await API('/api/restore',{name:res.backup});if(movedNote){noteSave(o.name,movedNote);noteSave(to,'')}await load();reselect(sel);if(calDay&&!$('#sd')?.hidden)dayInfo(+$('#sd').dataset.day)});
+   lxUndoAdd(`Renamed ${o.name}`,async()=>{await API('/api/restore',{name:res.backup});if(movedNote){noteSave(o.name,movedNote);noteSave(to,'')}if(movedLink)window.PCT.move(to,o.name);await load();reselect(sel);if(calDay&&!$('#sd')?.hidden)dayInfo(+$('#sd').dataset.day)});
   }catch(err){toast(err.message,true)}
   d.remove();
  }

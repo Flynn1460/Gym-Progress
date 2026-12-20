@@ -279,4 +279,6 @@ function move(from, to) {
 }
 
 window.PCT = { C, BAND, linked, points, score, tipHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge };
+$$('#list button[data-e]').forEach(paintBadge);
+if (cur) { syncStrength(); paintHead(); draw(); }
 })();

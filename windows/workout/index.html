@@ -295,7 +295,7 @@ body.lock{overflow:hidden}
 <main id="prog" class="view"><aside id="list"></aside><section class="stage">
 <div class="head"><div><h2 id="exname">Progress</h2><p id="meta">Choose an exercise from the list.</p></div><div id="stats"></div></div>
 <div id="gapbox" class="note warn" role="group" aria-label="Is this the same exercise?" hidden></div>
-<div class="ctrls"><div class="range" aria-label="Progress time range"><button type="button" data-range="all" class="on">All Time</button><button type="button" data-range="year">1 Year</button><button type="button" data-range="3month">3 Months</button></div><div class="range" id="strength" aria-label="Strength graphs" hidden><button type="button" data-view="abs" class="on" aria-pressed="true">Absolute</button><button type="button" data-view="rel" aria-pressed="false">Relative</button></div></div>
+<div class="ctrls"><div class="range" aria-label="Progress time range"><button type="button" data-range="all" class="on">All Time</button><button type="button" data-range="year">1 Year</button><button type="button" data-range="3month">3 Months</button></div><div class="range" id="strength" aria-label="Strength graphs" hidden><button type="button" data-view="abs" class="on" aria-pressed="true">Absolute</button><button type="button" data-view="rel" aria-pressed="false">Relative</button><button type="button" data-view="pct" aria-pressed="false" hidden>Percentile</button></div></div>
 <div id="chart"></div>
 <div class="predict"><label>Target <input id="goal" type="number" step="any" min="0" placeholder="100"><span id="unit">kg</span></label><button id="go">Predict date</button><p id="out"></p></div>
 </section></main>
@@ -362,58 +362,80 @@ function rangeCutoff(latest){
  return -Infinity;
 }
 function refreshList(){cur=null;$('#gapbox').hidden=true;$('#strength').hidden=true;$('#exname').textContent='Progress';$('#meta').textContent='Choose an exercise from the list.';$('#stats').innerHTML='';const rc=e=>today-exLast[e]<=14,exList=Object.entries(exCount).filter(([e,n])=>n>=5||rc(e)).sort((a,b)=>rc(b[0])-rc(a[0])||b[1]-a[1]);
-$('#list').innerHTML='<button data-body><span>📌 Weight & height</span></button>'+exList.map(([e,n])=>`<button${rc(e)?' class="rc" title="Done in the last 2 weeks"':''} data-e="${e.replace(/"/g,'&quot;')}"><span>${e}</span><b>${n}</b></button>`).join('')}
+$('#list').innerHTML='<button data-body><span>📌 Weight & height</span></button>'+exList.map(([e,n])=>`<button${rc(e)?' class="rc" title="Done in the last 2 weeks"':''} data-e="${e.replace(/"/g,'&quot;')}"><span>${e}</span><b>${window.PCT?.linked(e)?'<i class="pcb" title="Percentile scoring linked">%</i>':''}${n}</b></button>`).join('')}
 $('#list').onclick=ev=>{const b=ev.target.closest('button');if(b)b.dataset.body!==undefined?showBody():pick(b.dataset.e)};
+function paintTitle(e){const n=noteFor(e);$('#exname').innerHTML=esc(e)+(n?` <span class="xnote">${esc(n)}</span>`:'')}
 function pick(e){
  const seenDay=new Set(),rs=rows.filter(r=>r.e==e&&r.r.length&&!seenDay.has(r.d)&&seenDay.add(r.d)),load=rs.filter(r=>r.w>0).length*2>=rs.length;
  const pts=rs.filter(r=>load?r.w>0:r.w>=0).map(r=>({t:r.d,w:r.w,r:r.r[0],y:+(load?e1rm(r.w,r.r[0]):r.r[0]).toFixed(1)}));
  bodyOn=false;$('.predict').style.display='';$('#strength').hidden=!load;cur={e,pts,load,proj:null};const u=load?'kg':'reps';
  $$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.e==e));
- $('#exname').textContent=e;$('#unit').textContent=u;$('#goal').value='';$('#out').textContent='';
+ syncStrength();paintTitle(e);$('#unit').textContent=u;$('#goal').value='';$('#out').textContent='';
  paintHead();paintGap(e); // the warning takes room, so it goes in before the chart is sized
  draw('all');
 }
-// the notes line and Best / Since first session follow whichever strength graph is showing (absolute kg, or relative % of bodyweight)
+// The stats and note line follow the selected strength graph.
 function paintHead(){
- if(!cur)return;const {pts,load}=cur,relOnly=load&&relOn&&!absOn,u=load?'kg':'reps';
- $('#meta').textContent=pts.length?`${pts.length} sessions, ${dstr(pts[0].t)} to ${dstr(pts.at(-1).t)}. ${load?'Estimated 1-rep max from your first set (Wathan formula).'+(relOn?' Relative strength is that 1-rep max as a percentage of your bodyweight at the time.':''):'Reps in your first set, bodyweight sessions only.'}`:'No usable sets recorded.';
- let v=pts;if(relOnly)v=pts.map(p=>{const b=bodyAt(p.t);return b&&{y:p.y/b*100}}).filter(Boolean);
- if(!v.length){$('#stats').innerHTML='';return}
- const f=n=>relOnly?n.toFixed(0)+'%':n.toFixed(1)+' '+u,b=Math.max(...v.map(p=>p.y)),ch=v.at(-1).y-v[0].y;
- $('#stats').innerHTML=`<div><b>${f(b)}</b><span>Best</span></div><div><b>${ch>=0?'+':''}${f(ch)}</b><span>Since first session</span></div>`;
+ if(!cur)return;const {pts,load}=cur,v=strengthView(),kind=v.abs?'abs':v.rel?'rel':'pct',u=load?'kg':'reps';
+ $('#meta').textContent=pts.length?`${pts.length} sessions, ${dstr(pts[0].t)} to ${dstr(pts.at(-1).t)}. ${load?'Estimated 1-rep max from your first set (Wathan formula).'+(v.rel?' Relative strength is that 1-rep max as a percentage of your bodyweight at the time.':'')+(v.pct?' Percentile compares it with male lifters of your age and bodyweight on the day (Strength Level standards).':''):'Reps in your first set, bodyweight sessions only.'}`:'No usable sets recorded.';
+ let a=pts;if(kind==='rel')a=pts.map(p=>{const b=bodyAt(p.t);return b&&{y:p.y/b*100}}).filter(Boolean);else if(kind==='pct')a=window.PCT.points(cur.e,pts).map(p=>({y:p.v}));
+ if(!a.length){$('#stats').innerHTML='';return}
+ const f=kind==='rel'?n=>n.toFixed(0)+'%':kind==='pct'?n=>n.toFixed(1)+' pctl':n=>n.toFixed(1)+' '+u,fc=kind==='pct'?n=>n.toFixed(1)+' pp':f,b=Math.max(...a.map(p=>p.y)),ch=a.at(-1).y-a[0].y;
+ $('#stats').innerHTML=`<div><b>${f(b)}</b><span>Best</span></div><div><b>${ch>=0?'+':''}${fc(ch)}</b><span>Since first session</span></div>`;
 }
 function reg(a){const n=a.length,sx=a.reduce((s,p)=>s+p[0],0),sy=a.reduce((s,p)=>s+p[1],0),sxy=a.reduce((s,p)=>s+p[0]*p[1],0),sxx=a.reduce((s,p)=>s+p[0]*p[0],0),m=(n*sxy-sx*sy)/(n*sxx-sx*sx||1);return{m,b:(sy-m*sx)/n}}
 // past-year trend, nudged upward by the last 90 days if they are progressing faster
 function forecast(pts){const L=pts.at(-1).t,xy=a=>a.map(p=>[p.t-L,p.y]),yr=pts.filter(p=>p.t>L-365),rc=pts.filter(p=>p.t>L-90),a=reg(xy(yr.length>=3?yr:pts)),b=rc.length>=3?reg(xy(rc)):a,base=Math.max(a.m,0);return{m:base+.5*Math.max(0,b.m-base),level:a.b}}
+// Every visible strength series gets its own scale; percentiles are capped at 100.
+function niceScale(vals,cap){
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pd=(hi-lo||1)*.12;lo=Math.max(0,lo-pd);hi+=pd;if(cap)hi=Math.min(cap,hi);if(hi<=lo)hi=lo+1;
+ const raw=(hi-lo)/5,p10=10**Math.floor(Math.log10(raw)),stp=[1,2,2.5,5,10].find(k=>k*p10>=raw)*p10;return{lo,hi,stp};
+}
 function draw(anim){
  const box=$('#chart');
  if(!cur&&bodyOn){bodyChart();return}
  if(!cur){box.innerHTML='<p class="empty">Choose an exercise from the list to plot its progress.</p>';return}
- // Absolute and Relative are two toggles. Both on = absolute on the left axis plus relative (% of bodyweight) on the right. Relative alone = % of bodyweight on the main axis.
- const {load}=cur,both=load&&relOn&&absOn,relOnly=load&&relOn&&!absOn,proj=relOnly?null:cur.proj,u=load?'kg':'reps',W=box.clientWidth,H=box.clientHeight,m={l:W<460?44:54,r:both?48:W<460?18:34,t:26,b:36};
- const allPts=cur.pts;let pts=allPts.filter(p=>p.t>=rangeCutoff(allPts.at(-1)?.t||today));
- if(relOnly)pts=pts.map(p=>{const b=bodyAt(p.t);return b?{...p,k:p.y,bw:b,y:p.y/b*100}:null}).filter(Boolean);
- if(!pts.length){box.innerHTML=`<p class="empty">${relOnly?'No bodyweight is recorded for this period, so relative strength cannot be shown.':'No usable sets recorded for this exercise.'}</p>`;return}
- const x0=pts[0].t,x1=Math.max(pts.at(-1).t,proj?proj.t1:0)||x0+1,ys=pts.map(p=>p.y).concat(proj?[proj.y0,proj.y1]:[]);
- let lo=Math.min(...ys),hi=Math.max(...ys);const pd=(hi-lo||1)*.12;lo=Math.max(0,lo-pd);hi+=pd;
- const raw=(hi-lo)/5,p10=10**Math.floor(Math.log10(raw)),stp=[1,2,2.5,5,10].find(k=>k*p10>=raw)*p10;
- const X=t=>m.l+(t-x0)/(x1-x0||1)*(W-m.l-m.r),Y=y=>H-m.b-(y-lo)/(hi-lo)*(H-m.t-m.b);
+ const {load}=cur,P=window.PCT,V=strengthView(),u=load?'kg':'reps',W=box.clientWidth,H=box.clientHeight,narrow=W<460;
+ const col={abs:P?P.C.abs:'#a3d96b',rel:P?P.C.rel:'#5aa9ff',pct:P?P.C.pct:'#d96cf2'},cap={abs:u,rel:'% bw',pct:'pctl'};
+ const allPts=cur.pts,base=allPts.filter(p=>p.t>=rangeCutoff(allPts.at(-1)?.t||today)),S={};
+ if(V.abs)S.abs=base.map(p=>({...p,v:p.y}));
+ if(V.rel)S.rel=base.map(p=>{const b=bodyAt(p.t);return b?{...p,bw:b,v:p.y/b*100}:null}).filter(Boolean);
+ if(V.pct)S.pct=P.points(cur.e,base);
+ const order=['abs','rel','pct'].filter(k=>S[k]&&S[k].length);
+ if(!order.length){const msg=V.pct&&!V.abs&&!V.rel?'No percentile scores are available for this period. Check the linked standards and measurement history.':V.rel&&!V.abs&&!V.pct?'No bodyweight is recorded for this period, so relative strength cannot be shown.':'No usable sets recorded for this exercise.';box.innerHTML=`<p class="empty">${msg}</p>`;return}
+ const main=order[0],proj=V.abs&&order[0]==='abs'?cur.proj:null;
+ const x0=S[main][0].t,x1=Math.max(S[main].at(-1).t,proj?proj.t1:0)||x0+1;
+ for(const k of order)S[k]=S[k].filter(p=>p.t>=x0&&p.t<=x1);
+ const side=order.map((k,i)=>i===1?'r':'l'),colW=narrow?36:44,twoL=side.filter(x=>x==='l').length>1,hasR=side.includes('r'),multi=order.length>1;
+ const m={l:(narrow?44:54)+(twoL?colW:0),r:hasR?(narrow?46:52):narrow?18:34,t:multi?30:26,b:36},sc={},Y={};
+ order.forEach(k=>{const vs=S[k].map(p=>p.v).concat(k==='abs'&&proj?[proj.y0,proj.y1]:[]);sc[k]=niceScale(vs,k==='pct'?100:0);const{lo,hi}=sc[k];Y[k]=y=>H-m.b-(y-lo)/(hi-lo)*(H-m.t-m.b)});
+ const X=t=>m.l+(t-x0)/(x1-x0||1)*(W-m.l-m.r),fmtV={abs:v=>+v.toFixed(2),rel:v=>+v.toFixed(1)+'%',pct:v=>+v.toFixed(1)};
  let g='';
- for(let v=Math.ceil(lo/stp)*stp;v<=hi;v+=stp)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${m.l-10}" y="${Y(v)+4}" class="ax" text-anchor="end">${+v.toFixed(2)}${relOnly?'%':''}</text>`;
- const NT=W<460?3:5;for(let k=0;k<=NT;k++){const t=x0+(x1-x0)*k/NT;g+=`<text x="${X(t)}" y="${H-10}" class="ax" text-anchor="${k?k==NT?'end':'middle':'start'}">${fAxis(t*864e5)}</text>`}
- const Lp=pts.map((p,k)=>`${k?'L':'M'}${X(p.t).toFixed(1)} ${Y(p.y).toFixed(1)}`).join(''),A=`${Lp}L${X(pts.at(-1).t)} ${H-m.b}L${X(x0)} ${H-m.b}Z`;
- const a1=anim?' an':'',a2=anim?' an':'';
- let pj='';if(proj)pj=`<path d="M${X(proj.t0)} ${Y(proj.y0)}L${X(proj.t1)} ${Y(proj.y1)}" class="pj${a2}"/><circle cx="${X(proj.t1)}" cy="${Y(proj.y1)}" r="6" class="pm${a2}"/><text x="${X(proj.t1)}" y="${Y(proj.y1)-14}" text-anchor="end" class="pt${a2}">${proj.y1} ${u}, ${dstr(proj.t1)}</text>`;
- const ac=relOnly?'#92d3af':'#6db6ff';
- box.innerHTML=`<svg width="${W}" height="${H}"${relOnly?' class="rel"':''}><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ac}" stop-opacity=".35"/><stop offset="1" stop-color="${ac}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${A}" fill="url(#ga)" class="ar${anim==='all'?' an':''}"/><path d="${Lp}" pathLength="1" class="ln${anim==='all'?' an':''}"/>${pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.y)}" r="2.6" class="dt${pts.length>1?' sd':''}${anim==='all'?' an':''}"/>`).join('')}${pj}${relOverlay(X,m,W,H)}<circle id="hv" r="6" class="hv"/></svg><div class="tip"></div>`;
- const tip=box.querySelector('.tip'),hv=box.querySelector('#hv');
+ order.forEach((k,i)=>{
+  const {lo,hi,stp}=sc[k],lx=side[i]==='r'?W-m.r+8:i===2?m.l-10-colW:m.l-10,anchor=side[i]==='r'?'start':'end';
+  for(let v=Math.ceil(lo/stp-1e-9)*stp;v<=hi+1e-9;v+=stp){
+   if(i===0)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y[k](v)}" y2="${Y[k](v)}" class="gl"/>`;
+   g+=`<text x="${lx}" y="${Y[k](v)+4}" text-anchor="${anchor}" font-size="11" style="fill:${col[k]}">${fmtV[k](v)}</text>`}
+  if(multi)g+=`<text x="${lx}" y="${m.t-12}" text-anchor="${anchor}" font-size="10" font-weight="700" style="fill:${col[k]}">${cap[k]}</text>`;
+ });
+ const NT=narrow?3:5;for(let k=0;k<=NT;k++){const t=x0+(x1-x0)*k/NT;g+=`<text x="${X(t)}" y="${H-10}" class="ax" text-anchor="${k?k==NT?'end':'middle':'start'}">${fAxis(t*864e5)}</text>`}
+ const pts=S[main],mc=col[main],Lp=pts.map((p,k)=>`${k?'L':'M'}${X(p.t).toFixed(1)} ${Y[main](p.v).toFixed(1)}`).join(''),A=`${Lp}L${X(pts.at(-1).t)} ${H-m.b}L${X(x0)} ${H-m.b}Z`;
+ const a2=anim?' an':'';
+ let pj='';if(proj)pj=`<path d="M${X(proj.t0)} ${Y.abs(proj.y0)}L${X(proj.t1)} ${Y.abs(proj.y1)}" class="pj${a2}"/><circle cx="${X(proj.t1)}" cy="${Y.abs(proj.y1)}" r="6" class="pm${a2}"/><text x="${X(proj.t1)}" y="${Y.abs(proj.y1)-14}" text-anchor="end" class="pt${a2}">${proj.y1} ${u}, ${dstr(proj.t1)}</text>`;
+ const over=order.slice(1).map(k=>`<polyline fill="none" stroke="${col[k]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${S[k].map(p=>X(p.t).toFixed(1)+','+Y[k](p.v).toFixed(1)).join(' ')}"/>${S[k].map(p=>`<circle cx="${X(p.t)}" cy="${Y[k](p.v)}" r="3.2" fill="${col[k]}"${S[k].length>1?' class="pd"':''}/>`).join('')}`).join('');
+ box.innerHTML=`<svg width="${W}" height="${H}"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mc}" stop-opacity=".35"/><stop offset="1" stop-color="${mc}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${A}" fill="url(#ga)" class="ar${anim==='all'?' an':''}"/><path d="${Lp}" pathLength="1" class="ln${anim==='all'?' an':''}" style="stroke:${mc}"/>${pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y[main](p.v)}" r="2.6" class="dt${pts.length>1?' sd':''}${anim==='all'?' an':''}" style="fill:${mc}"/>`).join('')}${pj}${over}${order.map((k,i)=>`<circle id="hv${i}" r="6" class="hv" style="stroke:${col[k]}"/>`).join('')}</svg><div class="tip"></div>`;
+ const tip=box.querySelector('.tip'),hv=order.map((k,i)=>box.querySelector('#hv'+i)),hide=()=>{tip.style.opacity=0;hv.forEach(h=>h.style.opacity=0)};
+ const lines={abs:p=>`<b style="color:${col.abs}">${p.v.toFixed(1)} ${u}${load?' est. 1RM':''}</b>`,rel:p=>`<b style="color:${col.rel}">${p.v.toFixed(0)}% of bodyweight</b>`};
  box.onpointerdown=box.onpointermove=ev=>{const x=ev.clientX-box.getBoundingClientRect().left;let b=pts[0],bd=1e9;for(const p of pts){const d=Math.abs(X(p.t)-x);if(d<bd){bd=d;b=p}}
-  if(bd>(ev.pointerType=='mouse'?40:80)){tip.style.opacity=0;hv.style.opacity=0;return}
-  hv.setAttribute('cx',X(b.t));hv.setAttribute('cy',Y(b.y));hv.style.opacity=1;tip.style.opacity=1;tip.style.left=Math.min(Math.max(X(b.t),64),W-64)+'px';tip.style.top=Y(b.y)+'px';
-  const bw=both?bodyAt(b.t):null;
-  tip.innerHTML=relOnly?`<b>${b.y.toFixed(0)}% of bodyweight</b><br>${dstr(b.t)}<br>est. 1RM ${b.k.toFixed(1)} kg at ${b.bw.toFixed(1)} kg<br>${b.w} kg x ${b.r} reps`
-   :`<b>${b.y.toFixed(1)} ${u}${load?' est. 1RM':''}</b>${bw?`<br>${(b.y/bw*100).toFixed(0)}% of bodyweight`:''}<br>${dstr(b.t)}${load?`<br>${b.w} kg x ${b.r} reps`:''}`};
- box.onpointerleave=ev=>{if(ev.pointerType=='mouse'){tip.style.opacity=0;hv.style.opacity=0}};
+  if(bd>(ev.pointerType=='mouse'?40:80)){hide();return}
+  const at={};order.forEach((k,i)=>{const p=k===main?b:S[k].find(q=>q.t===b.t);at[k]=p;if(p){hv[i].setAttribute('cx',X(p.t));hv[i].setAttribute('cy',Y[k](p.v));hv[i].style.opacity=1}else hv[i].style.opacity=0});
+  const L=order.filter(k=>at[k]&&lines[k]).map(k=>lines[k](at[k])),extra=P&&P.linked(cur.e)&&load?P.tipHtml(cur.e,b):'';
+  tip.innerHTML=(L.length?L.join('<br>')+'<br>':'')+`${dstr(b.t)}${load?`<br>${b.w} kg x ${b.r} reps`:''}${V.rel&&at.rel?`<br>est. 1RM ${b.y.toFixed(1)} kg at ${at.rel.bw.toFixed(1)} kg`:''}${extra}`;
+  tip.style.opacity=1;tip.style.transform='none';
+  const tw=tip.offsetWidth,th=tip.offsetHeight,py=Y[main](b.v),left=Math.min(Math.max(X(b.t),tw/2+4),W-tw/2-4);
+  let top=py-th-14;if(top<0)top=py+16;top=Math.min(top,H-th);if(th<=H)top=Math.max(0,top);
+  tip.style.left=left+'px';tip.style.top=top+'px';tip.style.transform='translateX(-50%)'};
+ box.onpointerleave=ev=>{if(ev.pointerType=='mouse')hide()};
 }
 $('#go').onclick=()=>{
  const out=$('#out');if(!cur){out.textContent='Choose an exercise first.';return}
@@ -428,7 +450,7 @@ $('#go').onclick=()=>{
  if(days>3650)return stop('At your current pace that target is more than 10 years away.');
  const t1=pts.at(-1).t+days,mo=(t1-today)/30.44;
  cur.proj={t0:pts.at(-1).t,y0:Math.min(f.level,g),t1,y1:g};draw('proj');
- out.innerHTML=`At about <b>${(f.m*30.44).toFixed(1)} ${u} a month</b> you would reach ${g} ${u} around <b>${dstr(t1)}</b>${mo>1.5?` (roughly ${Math.round(mo)} months from now)`:''}.${relOn&&!absOn?' Switch Absolute on to see it on the chart.':''}`;
+ out.innerHTML=`At about <b>${(f.m*30.44).toFixed(1)} ${u} a month</b> you would reach ${g} ${u} around <b>${dstr(t1)}</b>${mo>1.5?` (roughly ${Math.round(mo)} months from now)`:''}.${!strengthView().abs?' Switch Absolute on to see it on the chart.':''}`;
 };
 $('#goal').onkeydown=e=>{if(e.key=='Enter')$('#go').click()};
 $('.range').onclick=e=>{

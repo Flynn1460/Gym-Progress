@@ -1,7 +1,10 @@
 'use strict';
 
+const https = require('node:https');
+
 const routes = new Set([
   'GET /api/data',
+  'GET /api/standards',
   'GET /api/backups',
   'GET /api/session',
   'POST /api/append',
@@ -9,6 +12,58 @@ const routes = new Set([
   'POST /api/rename',
   'POST /api/session',
 ]);
+
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
+
+function validateSource(value) {
+  let url;
+  try {
+    url = new URL(String(value || ''));
+  } catch {
+    throw new Error('Paste a Strength Level link, for example https://strengthlevel.com/strength-standards/bench-press/kg');
+  }
+  if (url.protocol !== 'https:' || url.hostname !== 'strengthlevel.com' || url.port || url.username || url.password ||
+      !/^\/strength-standards\/[a-z0-9-]+\/kg\/?$/.test(url.pathname) || url.search || url.hash) {
+    throw new Error('Use a Strength Level metric standards URL ending in /kg.');
+  }
+  return url;
+}
+
+function getPage(url, redirects) {
+  return new Promise((resolve, reject) => {
+    const request = https.get(url, { headers: { 'User-Agent': 'StrengthStandardsCalculator/1.0' } }, response => {
+      if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
+        response.resume();
+        if (redirects >= 3 || !response.headers.location) return reject(new Error('The standards page redirected too many times.'));
+        let next;
+        try {
+          next = validateSource(new URL(response.headers.location, url).href);
+        } catch (error) {
+          return reject(error);
+        }
+        return resolve(getPage(next, redirects + 1));
+      }
+      if (response.statusCode !== 200 || !String(response.headers['content-type'] || '').includes('text/html')) {
+        response.resume();
+        return reject(new Error(`Strength Level returned an unexpected response (${response.statusCode || 'unknown'}).`));
+      }
+      const chunks = [];
+      let size = 0;
+      response.on('data', chunk => {
+        size += chunk.length;
+        if (size > MAX_HTML_BYTES) {
+          request.destroy(new Error('The standards page is larger than expected.'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      response.on('error', reject);
+    });
+    request.setTimeout(15000, () => request.destroy(new Error('Timed out retrieving the standards page.')));
+    request.on('error', reject);
+  });
+}
 
 function matches(method, pathname) {
   return routes.has(`${method} ${pathname}`);
@@ -22,6 +77,23 @@ async function handle(method, pathname, context) {
   if (method === 'GET' && pathname === '/api/backups') {
     context.reply(200, await context.listBackups());
     return { details: 'backup list' };
+  }
+  if (method === 'GET' && pathname === '/api/standards') {
+    let source;
+    try {
+      source = validateSource(new URL(context.request.url, 'http://localhost').searchParams.get('url'));
+    } catch (error) {
+      context.reply(400, { error: error.message });
+      return { details: 'standards link rejected' };
+    }
+    try {
+      context.reply(200, Buffer.from(await getPage(source, 0), 'utf8'), 'text/html; charset=utf-8');
+      return { details: 'strength level standards' };
+    } catch (error) {
+      const unreachable = ['ENOTFOUND', 'ECONNREFUSED', 'ECONNRESET', 'EAI_AGAIN', 'ETIMEDOUT'].includes(error.code);
+      context.reply(502, { error: unreachable ? 'The app server could not reach strengthlevel.com.' : error.message || 'Could not retrieve the standards page.' });
+      return { details: 'standards page unavailable' };
+    }
   }
   if (method === 'GET' && pathname === '/api/session') {
     context.reply(200, await context.readDraft());
@@ -55,4 +127,4 @@ async function handle(method, pathname, context) {
   };
 }
 
-module.exports = { matches, handle };
+module.exports = { matches, handle, validateSource };
