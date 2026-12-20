@@ -3,16 +3,16 @@
 :root{--bg:#0c1812;--t1:#173426;--t2:#10241a;--ink:#f3f6f2;--mute:#91a997;--coral:#e98e73;--amber:#cde58a;--mint:#58e0b0;--sky:#66cdb1;--lilac:#92d3af;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-body{min-height:100vh;min-height:100dvh;background:radial-gradient(900px 520px at 75% -8%,#2b2f66,transparent 62%),radial-gradient(700px 500px at 0 100%,#3a1f4a66,transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:15px/1.4 "SF Pro Display","Inter","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:calc(100 * var(--vh));min-height:calc(100 * var(--dvh));background:radial-gradient(900px 520px at 75% -8%,#2b2f66,transparent 62%),radial-gradient(700px 500px at 0 100%,#3a1f4a66,transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:15px/1.4 "SF Pro Display","Inter","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 28px;height:78px}
 .brand{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;letter-spacing:-.02em;cursor:pointer;text-align:left}
 .brand img{width:34px;height:34px;filter:drop-shadow(0 5px 12px #07110a66)}
-/* one back arrow, pinned top-left above everything (sheets, dialogs, toasts). main.js decides what it does; it is hidden on the home screen */
+
 .back{position:fixed;z-index:1000;top:calc(17px + var(--vt,0px));left:28px;display:none;place-items:center;width:44px;height:44px;padding:0;border:1px solid #ffffff24;border-radius:50%;background:#10241ad6;background:color-mix(in srgb,var(--t2) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--ink);box-shadow:0 6px 20px #0006,inset 0 1px 0 #ffffff14;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}
 .back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
 .back:hover{border-color:#58e0b066;background:#1b3a2bdd}.back:hover svg{transform:translateX(-2px)}
 .back:active{transform:scale(.92)}
-/* undo: appears top right after a delete or restore, goes away when you change menu */
+
 .lx-undo{position:fixed;z-index:1000;top:calc(17px + var(--vt,0px));right:28px;display:none;align-items:center;gap:8px;height:44px;padding:0 18px 0 14px;border:1px solid #ffffff24;border-radius:99px;background:#10241ad6;background:color-mix(in srgb,var(--t2) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--ink);font:inherit;font-size:14px;font-weight:700;box-shadow:0 6px 20px #0006,inset 0 1px 0 #ffffff14;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}
 .lx-undo.on{display:inline-flex;animation:lxUndoIn .3s cubic-bezier(.2,.9,.3,1)}
 .lx-undo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
@@ -39,12 +39,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-of
 @keyframes wipe{to{clip-path:inset(0)}}
 .tile>*:not(.sp){position:relative;z-index:1}
 .tile h3{font-size:14px;font-weight:600;color:var(--mute)}
-.big{font-size:clamp(38px,4.2vw,60px);font-weight:700;letter-spacing:-.04em;line-height:1;color:var(--c);font-variant-numeric:tabular-nums}
+.big{font-size:clamp(38px,calc(4.2 * var(--vw)),60px);font-weight:700;letter-spacing:-.04em;line-height:1;color:var(--c);font-variant-numeric:tabular-nums}
 .big small{font-size:.36em;font-weight:600;letter-spacing:0;margin-left:.25em;color:var(--mute)}
-.t{font-size:clamp(24px,2.5vw,34px);letter-spacing:-.03em;line-height:1.1}
+.t{font-size:clamp(24px,calc(2.5 * var(--vw)),34px);letter-spacing:-.03em;line-height:1.1}
 .sub{font-size:13px;color:var(--mute)}
 .hero{background:linear-gradient(135deg,#356a50,#58a67d 58%,#9bc6a4)}
-.hero h3,.hero .sub,.hero .big small{color:#ffffffd0}.hero .big{color:#fff;font-size:clamp(56px,8vw,112px)}
+.hero h3,.hero .sub,.hero .big small{color:#ffffffd0}.hero .big{color:#fff;font-size:clamp(56px,calc(8 * var(--vw)),112px)}
 .sp{position:absolute;left:0;right:0;bottom:0;width:100%;height:46%;pointer-events:none;clip-path:inset(0 100% 0 0);animation:wipe 2.2s .6s cubic-bezier(.4,0,.2,1) forwards}
 .spa{fill:#ffffff26}.spl{fill:none;stroke:#fff;stroke-width:2.5;vector-effect:non-scaling-stroke}
 .ringw{position:relative;width:98px;height:98px}.ringw svg{width:100%;height:100%}
@@ -60,7 +60,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-of
 .lg span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.lg b{color:var(--ink);font-weight:600;margin-left:4px}
 .wk{display:flex;gap:10px;height:112px}.wk div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
 .wk i{display:block;width:100%;height:0;border-radius:9px;background:var(--c);transition:height 1.4s cubic-bezier(.2,.8,.2,1)}
-#prog.on{display:grid;grid-template-columns:270px 1fr;gap:16px;height:calc(100vh - 78px);height:calc(100dvh - 78px);max-width:1500px;margin:0 auto;padding:0 28px 24px}
+#prog.on{display:grid;grid-template-columns:270px 1fr;gap:16px;height:calc(calc(100 * var(--vh)) - 78px);height:calc(calc(100 * var(--dvh)) - 78px);max-width:1500px;margin:0 auto;padding:0 28px 24px}
 #list,.stage{border-radius:28px;background:linear-gradient(160deg,var(--t1),var(--t2));border:1px solid #ffffff14;min-height:0}
 #list{overflow:auto;padding:10px;scrollbar-width:thin}
 #list button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:10px 14px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;transition:background .25s}
@@ -69,14 +69,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-of
 .stage{display:flex;flex-direction:column;padding:22px 24px;min-width:0}
 .head{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 h2{font-size:26px;letter-spacing:-.03em}#meta{font-size:13px;color:var(--mute);max-width:560px}
-#stats{display:flex;gap:26px}#stats div{text-align:right}#stats b{display:block;font-size:22px;letter-spacing:-.02em}#stats span{font-size:12px;color:var(--mute)}
+#stats{display:grid;grid-template-columns:repeat(2,max-content);justify-content:end;gap:10px 30px}#stats div{text-align:right}#stats b{display:block;font-size:22px;letter-spacing:-.02em}#stats span{font-size:12px;color:var(--mute)}
 #chart{position:relative;flex:1;min-height:260px;margin:12px 0}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 svg text.ax{fill:var(--mute);font-size:11px}.gl{stroke:#ffffff10}
+.tr{fill:none;stroke-width:1.8;stroke-dasharray:7 6;stroke-linecap:round;opacity:.38;pointer-events:none}
 .ln{fill:none;stroke:var(--sky);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .ln.an{stroke-dasharray:1;stroke-dashoffset:1;animation:dr 1.5s .1s cubic-bezier(.4,0,.2,1) forwards}
 .ar.an,.dt.an{opacity:0;animation:fi .9s .8s forwards}.pj.an,.pm.an{opacity:0;animation:fi .8s .2s forwards}
-.rel .ln{stroke:#92d3af}.rel .dt{fill:#92d3af}.rel .hv{stroke:#92d3af}
 .dt{fill:var(--sky)}.pj{fill:none;stroke:var(--amber);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:.1 9}
 .pm{fill:var(--amber)}.pt{fill:var(--amber);font-size:12px;font-weight:600}
 .hv{fill:var(--bg);stroke:var(--sky);stroke-width:3;opacity:0;transition:opacity .15s}
@@ -108,9 +108,9 @@ svg text.ax{fill:var(--mute);font-size:11px}.gl{stroke:#ffffff10}
 .bk{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-size:13px}
 #list button.rc:not(.on){background:#58e0b01c}#list button.rc:not(.on):hover{background:#58e0b033}#list .rc:not(.on) b{color:var(--mint)}
 
-/* ---------- nav icons (shown on mobile only) ---------- */
+
 nav svg{display:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-/* ---------- Session ---------- */
+
 #ses.on{display:block;max-width:640px;margin:0 auto;padding:4px 16px 32px}
 .sv-title{font-size:28px;letter-spacing:-.03em;margin:8px 2px 4px}
 .sv-sub{color:var(--mute);font-size:14px;margin:0 2px 18px}
@@ -142,7 +142,7 @@ body.lx-undo-on .sbar{top:calc(66px + env(safe-area-inset-top,0px))}
 .delete-ex{color:var(--coral);font-size:18px}
 .xname{flex:1 1 0;min-width:0;padding:4px 0;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.25;text-align:left;overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .xname.static{cursor:default}
-/* the name and the note about the machine sit side by side (the note is blue); press and hold the name for the menu */
+
 #list button[data-e]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .holding{opacity:.6}
 .xtitle{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px}
@@ -152,18 +152,18 @@ body.lx-undo-on .sbar{top:calc(66px + env(safe-area-inset-top,0px))}
 .xmenu button{display:flex;align-items:center;min-height:46px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:left;white-space:nowrap;cursor:pointer}
 .xmenu button:hover,.xmenu button:focus-visible{background:#ffffff14;outline:none}
 .xmenu button:active{background:#ffffff24}
-/* finished exercises fold down to one line: name on the left, a tiny weight-over-reps table on the right (no units) */
+
 .compact-summary{display:flex;flex:none;align-items:flex-start;gap:11px;margin:0 2px}
 .cset{display:grid;gap:1px;min-width:21px;text-align:center;font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums}
 .cset b{font-weight:700;color:var(--ink)}
 .cset i{font-style:normal;font-weight:600;color:var(--mute)}
-/* name + numbers share a line when there is room; when there isn't (long weights on a small phone) the numbers drop under the name instead of squeezing it */
+
 .xc.compact .xh{position:relative;flex-wrap:wrap;justify-content:flex-start;gap:2px 11px;padding-right:88px;min-height:36px}
 .xc.compact .xc-actions{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 .xc.compact .xname{flex:1 1 120px}
 .xc.compact .xtitle{flex:1 1 120px}.xc.compact .xtitle .xname{flex:0 1 auto}
 .xc.compact .compact-summary{margin:0}
-/* drag to reorder: the grabbed card lifts and follows the pointer, the others glide aside, the card settles into its slot on drop */
+
 .reordering,.reordering *{-webkit-user-select:none;user-select:none;cursor:grabbing!important}
 .reordering .xc:not(.dragging){transition:translate .28s cubic-bezier(.2,.9,.3,1)}
 .xc.dragging{position:relative;z-index:15;scale:1.03;border-color:#58e0b055;box-shadow:0 22px 46px #000a,0 0 0 1px #58e0b044;transition:scale .22s cubic-bezier(.2,.9,.3,1),box-shadow .22s;will-change:translate}
@@ -184,11 +184,11 @@ body.lx-undo-on .sbar{top:calc(66px + env(safe-area-inset-top,0px))}
 .fin{display:block;width:100%;min-height:62px;border:0;border-radius:20px;background:linear-gradient(135deg,#52e38f,#25b866);color:#04210f;font:inherit;font-size:18px;font-weight:800;letter-spacing:-.01em;cursor:pointer;box-shadow:0 10px 30px #25b86644;transition:transform .12s}
 .fin:active{transform:scale(.985)}
 #sesRoot .note{margin:0 0 12px}
-/* ---------- bottom sheet (modal on desktop) ---------- */
+
 body.lock{overflow:hidden}
 #shBack{position:fixed;inset:0;z-index:100;background:#05060fb8;opacity:0;pointer-events:none;transition:opacity .25s}
 #shBack.on{opacity:1;pointer-events:auto}
-#sheet{position:fixed;z-index:101;left:0;right:0;bottom:var(--kb,0px);max-width:560px;margin:0 auto;max-height:92vh;max-height:calc(100dvh - var(--kb,0px) - 8px);overflow:auto;overscroll-behavior:contain;padding:10px 20px calc(18px + env(safe-area-inset-bottom));border:1px solid #ffffff22;border-bottom:0;border-radius:28px 28px 0 0;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 -10px 50px #0008;transform:translateY(105%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.9,.3,1),visibility 0s .32s}
+#sheet{position:fixed;z-index:101;left:0;right:0;bottom:var(--kb,0px);max-width:560px;margin:0 auto;max-height:calc(92 * var(--vh));max-height:calc(calc(100 * var(--dvh)) - var(--kb,0px) - 8px);overflow:auto;overscroll-behavior:contain;padding:10px 20px calc(18px + env(safe-area-inset-bottom));border:1px solid #ffffff22;border-bottom:0;border-radius:28px 28px 0 0;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 -10px 50px #0008;transform:translateY(105%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.9,.3,1),visibility 0s .32s}
 #sheet.on{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.9,.3,1),visibility 0s}
 .grab{width:42px;height:5px;margin:0 auto 12px;border-radius:9px;background:#ffffff33}
 .sh-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px}
@@ -240,15 +240,15 @@ body.lock{overflow:hidden}
  .grab{display:none}
 }
 @media(prefers-reduced-motion:reduce){#sheet,#sheet.on{transition:none}}
-/* ---------- mobile (this block must stay last so it wins over the rules above) ---------- */
+
 @media(max-width:800px){
  html{-webkit-text-size-adjust:100%}
  body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
  header{height:auto;min-height:calc(64px + env(safe-area-inset-top));padding:calc(12px + env(safe-area-inset-top)) 16px 8px;grid-template-columns:1fr auto}
  .back{top:calc(12px + env(safe-area-inset-top) + var(--vt,0px));left:calc(16px + env(safe-area-inset-left))}
  .lx-undo{top:calc(12px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right))}
- /* keep sheets clear of the pinned back arrow */
- #sheet{max-height:calc(100dvh - var(--kb,0px) - 68px - env(safe-area-inset-top))}
+ 
+ #sheet{max-height:calc(calc(100 * var(--dvh)) - var(--kb,0px) - 68px - env(safe-area-inset-top))}
  .brand{display:none;font-size:18px;color:var(--ink)}
  .brand img{width:32px;height:32px}
  header .btn.alt{min-height:36px;padding:7px 12px;font-size:12px}
@@ -258,35 +258,35 @@ body.lock{overflow:hidden}
  .pill{top:5px;bottom:5px;border-radius:21px}
  .view.on{animation:mobileMenuIn .32s cubic-bezier(.2,.85,.25,1) both;transform-origin:50% 8%}
  @keyframes mobileMenuIn{from{opacity:.35;transform:translateY(10px) scale(.965)}to{opacity:1;transform:none}}
- /* dashboard: two small tiles per row, big tiles full width */
+ 
  #grid{gap:12px;grid-auto-rows:minmax(132px,auto);padding:4px 14px 24px}
  #grid .tile{grid-column:span 6;padding:16px;border-radius:22px;gap:10px}
  #grid .full{grid-column:span 12}
- .big{font-size:clamp(30px,9.5vw,42px)}
- .hero .big{font-size:clamp(30px,13.5vw,84px);white-space:nowrap}
- .t{font-size:clamp(19px,5.6vw,24px)}
+ .big{font-size:clamp(30px,calc(9.5 * var(--vw)),42px)}
+ .hero .big{font-size:clamp(30px,calc(13.5 * var(--vw)),84px);white-space:nowrap}
+ .t{font-size:clamp(19px,calc(5.6 * var(--vw)),24px)}
  .heat{min-width:680px}
- /* progress: exercise chips scroll sideways, chart gets a fixed height, the page scrolls normally */
+ 
  #prog.on{display:flex;flex-direction:column;gap:12px;height:auto;padding:0 14px 20px}
  #list{flex:none;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:8px;overflow-x:auto;overflow-y:hidden;padding:10px 12px;border-radius:22px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
  #list::-webkit-scrollbar{display:none}
  #list button{width:auto;gap:10px;white-space:nowrap;padding:10px 14px;border-radius:99px;background:#ffffff0f}
  .stage{padding:16px;border-radius:22px}
  .head{flex-direction:column;gap:12px}
- #stats{justify-content:flex-start;gap:24px}#stats div{text-align:left}
+ #stats{justify-content:start;gap:10px 24px}#stats div{text-align:left}
   #chart{flex:none;height:240px;min-height:0;touch-action:pan-y}
- /* no dot per session on phones, the line is enough (a lone point keeps its dot) */
+ 
  #chart .sd,#chart .pd{display:none}
  .predict label{flex:1 1 180px}#goal{flex:1;min-width:0;font-size:16px}
  #go{flex:1 1 130px;min-height:46px}#out{flex:1 1 100%;min-width:0}
  .pane{padding:18px;border-radius:22px}
  .btn{min-height:46px}.btn.alt{min-height:40px}
  .dh select{min-height:40px;font-size:16px}
- /* session */
+ 
  #ses.on{padding:0 14px 28px}
 }
 @media(max-width:380px){.xname{font-size:16px}.compact-summary{gap:9px}.bx span{font-size:20px}.sr{gap:6px}.dw{display:none}}
-/* landscape layout for Progress and Work (narrow list column on the left, graph fills the rest): see the end of the style block in app-shell.js */
+
 </style></head><body>
 <button class="back" id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
 <button class="lx-undo" id="lxUndo" type="button" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
@@ -295,7 +295,7 @@ body.lock{overflow:hidden}
 <main id="prog" class="view"><aside id="list"></aside><section class="stage">
 <div class="head"><div><h2 id="exname">Progress</h2><p id="meta">Choose an exercise from the list.</p></div><div id="stats"></div></div>
 <div id="gapbox" class="note warn" role="group" aria-label="Is this the same exercise?" hidden></div>
-<div class="ctrls"><div class="range" aria-label="Progress time range"><button type="button" data-range="all" class="on">All Time</button><button type="button" data-range="year">1 Year</button><button type="button" data-range="3month">3 Months</button></div><div class="range" id="strength" aria-label="Strength graphs" hidden><button type="button" data-view="abs" class="on" aria-pressed="true">Absolute</button><button type="button" data-view="rel" aria-pressed="false">Relative</button><button type="button" data-view="pct" aria-pressed="false" hidden>Percentile</button></div></div>
+<div class="ctrls"><div class="range" aria-label="Progress time range"><button type="button" data-range="all" class="on">All Time</button><button type="button" data-range="year">1 Year</button><button type="button" data-range="3month">3 Months</button></div><div class="range" id="strength" aria-label="Strength graphs" hidden><button type="button" data-view="abs" class="on" aria-pressed="true">Absolute</button><button type="button" data-view="rel" aria-pressed="false">Relative</button><button type="button" data-view="pct" aria-pressed="false" hidden>Percentile</button></div><div class="range" id="trendg" aria-label="Trendline" hidden><button type="button" id="trendBtn" class="on" aria-pressed="true" title="A faint straight line through the sessions on the graph">Trendline</button></div></div>
 <div id="chart"></div>
 <div class="predict"><label>Target <input id="goal" type="number" step="any" min="0" placeholder="100"><span id="unit">kg</span></label><button id="go">Predict date</button><p id="out"></p></div>
 </section></main>
@@ -305,7 +305,6 @@ body.lock{overflow:hidden}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const R=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const dn=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8))/864e5;
-// Creating an Intl formatter is slow (toLocale*String does it on every call), so each one is made once.
 const dateFormat=o=>{const f=new Intl.DateTimeFormat('en-GB',{...o,timeZone:'UTC'});return t=>Number.isFinite(t)?f.format(t):'Invalid Date'};
 const fDay=dateFormat({day:'numeric',month:'short',year:'numeric'}),fAxis=dateFormat({month:'short',year:'2-digit'}),fMonth=dateFormat({month:'long',year:'numeric'});
 const numFormats=[],fNum=(n,d=0)=>(numFormats[d]||=new Intl.NumberFormat('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d})).format(n);
@@ -318,7 +317,6 @@ byDay={};exLast={};setsDay={};dayType={};exSets={};exCount={};mv={};dow=[0,0,0,0
 rows.forEach(r=>{const n=r.r.length,rp=r.r.reduce((a,b)=>a+b,0),v=r.w>0?r.w*rp:0;kg+=v;sets+=n;reps+=rp;byDay[r.d]=(byDay[r.d]||0)+v;setsDay[r.d]=(setsDay[r.d]||0)+n;dayType[r.d]=r.t;exSets[r.e]=(exSets[r.e]||0)+n;exLast[r.e]=Math.max(exLast[r.e]||0,r.d);if(!seen.has(r.d+r.e)){seen.add(r.d+r.e);exCount[r.e]=(exCount[r.e]||0)+1}const m=new Date(r.d*864e5).toISOString().slice(0,7);mv[m]=(mv[m]||0)+v});
 days=Object.keys(byDay).map(Number).sort((a,b)=>a-b);dset=new Set(days);
 days.forEach(d=>dow[(new Date(d*864e5).getUTCDay()+6)%7]++)}
-// attendance: each 7-day block counts min(days,6)/6, so 6 sessions = 100%
 function attend(from){let got=0,exp=0,end=today;while(end>=from){const s=Math.max(from,end-6),e=6*(end-s+1)/7;let c=0;for(let d=s;d<=end;d++)if(dset.has(d))c++;got+=Math.min(c,e);exp+=e;end=s-1}return got/exp}
 function count(el,to,d,delay){const t0=performance.now()+delay;(function f(t){const k=Math.min(1,Math.max(0,(t-t0)/1600)),e=k>=1?1:1-Math.pow(2,-10*k);el.textContent=fNum(to*e,d);if(k<1)requestAnimationFrame(f)})(performance.now())}
 function renderDash(){
@@ -352,9 +350,9 @@ function renderDash(){
  setTimeout(()=>{$$('.rf').forEach(e=>e.style.strokeDashoffset=327*(1-e.dataset.p));$$('.split i').forEach(e=>e.style.flexBasis=e.dataset.p+'%');$$('.wk i').forEach(e=>e.style.height=`calc((100% - 22px)*${e.dataset.h})`)},R?0:600);
 }
 $('#grid').onpointermove=e=>{const t=e.target.closest('.tile');if(t){const r=t.getBoundingClientRect();t.style.setProperty('--mx',e.clientX-r.left+'px');t.style.setProperty('--my',e.clientY-r.top+'px')}};
-// ---------- Progress ----------
-const e1rm=(w,r)=>100*w/(48.8+53.8*Math.exp(-.075*r)); // Wathan formula
+const e1rm=(w,r)=>100*w/(48.8+53.8*Math.exp(-.075*r));
 let cur=null;
+let trendOn=true;try{trendOn=localStorage.getItem('liftlog.trend.v1')!=='0'}catch(e){}
 window.progressRange='all';
 function rangeCutoff(latest){
  if(window.progressRange==='year')return latest-365;
@@ -374,25 +372,30 @@ function pick(e){
  paintHead();paintGap(e); // the warning takes room, so it goes in before the chart is sized
  draw('all');
 }
-// The stats and note line follow the selected strength graph.
+function monthly(pts,load,u){
+ const inR=pts.filter(p=>p.t>=rangeCutoff(pts.at(-1).t)),per=a=>a.length<2||a.at(-1)[0]-a[0][0]<14?null:reg(a.map(p=>[p[0]-a[0][0],p[1]])).m*30.44;
+ const sg=(n,s)=>n==null?'\u2013':(n<0?'\u2212':'+')+Math.abs(n).toFixed(1)+s;
+ const abs=per(inR.map(p=>[p.t,p.y])),rel=load?per(inR.map(p=>{const b=bodyAt(p.t);return b&&[p.t,p.y/b*100]}).filter(Boolean)):null;
+ return(load?`<div title="Average increase per month in your estimated 1RM as a percentage of bodyweight (percentage points), over the period shown"><b>${sg(rel,'%')}</b><span>Avg relative / month</span></div>`:'')
+  +`<div title="Average increase per month in ${load?'your estimated 1RM':'your reps'}, over the period shown"><b>${sg(abs,' '+u)}</b><span>Avg absolute / month</span></div>`;
+}
 function paintHead(){
  if(!cur)return;const {pts,load}=cur,v=strengthView(),kind=v.abs?'abs':v.rel?'rel':'pct',u=load?'kg':'reps';
  $('#meta').textContent=pts.length?`${pts.length} sessions, ${dstr(pts[0].t)} to ${dstr(pts.at(-1).t)}. ${load?'Estimated 1-rep max from your first set (Wathan formula).'+(v.rel?' Relative strength is that 1-rep max as a percentage of your bodyweight at the time.':'')+(v.pct?' Percentile compares it with male lifters of your age and bodyweight on the day (Strength Level standards).':''):'Reps in your first set, bodyweight sessions only.'}`:'No usable sets recorded.';
- let a=pts;if(kind==='rel')a=pts.map(p=>{const b=bodyAt(p.t);return b&&{y:p.y/b*100}}).filter(Boolean);else if(kind==='pct')a=window.PCT.points(cur.e,pts).map(p=>({y:p.v}));
- if(!a.length){$('#stats').innerHTML='';return}
+ let a=pts;if(kind==='rel')a=pts.map(p=>{const b=bodyAt(p.t);return b&&{y:p.y/b*100}}).filter(Boolean);else if(kind==='pct')a=PCT.points(cur.e,pts).map(p=>({y:p.v}));
+ const mo=monthly(pts,load,u);
+ if(!a.length){$('#stats').innerHTML=mo;return}
  const f=kind==='rel'?n=>n.toFixed(0)+'%':kind==='pct'?n=>n.toFixed(1)+' pctl':n=>n.toFixed(1)+' '+u,fc=kind==='pct'?n=>n.toFixed(1)+' pp':f,b=Math.max(...a.map(p=>p.y)),ch=a.at(-1).y-a[0].y;
- $('#stats').innerHTML=`<div><b>${f(b)}</b><span>Best</span></div><div><b>${ch>=0?'+':''}${fc(ch)}</b><span>Since first session</span></div>`;
+ $('#stats').innerHTML=`<div><b>${f(b)}</b><span>Best</span></div><div><b>${ch>=0?'+':''}${fc(ch)}</b><span>Since first session</span></div>`+mo;
 }
 function reg(a){const n=a.length,sx=a.reduce((s,p)=>s+p[0],0),sy=a.reduce((s,p)=>s+p[1],0),sxy=a.reduce((s,p)=>s+p[0]*p[1],0),sxx=a.reduce((s,p)=>s+p[0]*p[0],0),m=(n*sxy-sx*sy)/(n*sxx-sx*sx||1);return{m,b:(sy-m*sx)/n}}
-// past-year trend, nudged upward by the last 90 days if they are progressing faster
 function forecast(pts){const L=pts.at(-1).t,xy=a=>a.map(p=>[p.t-L,p.y]),yr=pts.filter(p=>p.t>L-365),rc=pts.filter(p=>p.t>L-90),a=reg(xy(yr.length>=3?yr:pts)),b=rc.length>=3?reg(xy(rc)):a,base=Math.max(a.m,0);return{m:base+.5*Math.max(0,b.m-base),level:a.b}}
-// Every visible strength series gets its own scale; percentiles are capped at 100.
 function niceScale(vals,cap){
  let lo=Math.min(...vals),hi=Math.max(...vals);const pd=(hi-lo||1)*.12;lo=Math.max(0,lo-pd);hi+=pd;if(cap)hi=Math.min(cap,hi);if(hi<=lo)hi=lo+1;
  const raw=(hi-lo)/5,p10=10**Math.floor(Math.log10(raw)),stp=[1,2,2.5,5,10].find(k=>k*p10>=raw)*p10;return{lo,hi,stp};
 }
 function draw(anim){
- const box=$('#chart');
+ const box=$('#chart'),tg=$('#trendg');if(tg)tg.hidden=!cur;
  if(!cur&&bodyOn){bodyChart();return}
  if(!cur){box.innerHTML='<p class="empty">Choose an exercise from the list to plot its progress.</p>';return}
  const {load}=cur,P=window.PCT,V=strengthView(),u=load?'kg':'reps',W=box.clientWidth,H=box.clientHeight,narrow=W<460;
@@ -407,7 +410,8 @@ function draw(anim){
  const x0=S[main][0].t,x1=Math.max(S[main].at(-1).t,proj?proj.t1:0)||x0+1;
  for(const k of order)S[k]=S[k].filter(p=>p.t>=x0&&p.t<=x1);
  const side=order.map((k,i)=>i===1?'r':'l'),colW=narrow?36:44,twoL=side.filter(x=>x==='l').length>1,hasR=side.includes('r'),multi=order.length>1;
- const m={l:(narrow?44:54)+(twoL?colW:0),r:hasR?(narrow?46:52):narrow?18:34,t:multi?30:26,b:36},sc={},Y={};
+ const m={l:(narrow?44:54)+(twoL?colW:0),r:hasR?(narrow?46:52):narrow?18:34,t:multi?30:26,b:36};
+ const sc={},Y={};
  order.forEach(k=>{const vs=S[k].map(p=>p.v).concat(k==='abs'&&proj?[proj.y0,proj.y1]:[]);sc[k]=niceScale(vs,k==='pct'?100:0);const{lo,hi}=sc[k];Y[k]=y=>H-m.b-(y-lo)/(hi-lo)*(H-m.t-m.b)});
  const X=t=>m.l+(t-x0)/(x1-x0||1)*(W-m.l-m.r),fmtV={abs:v=>+v.toFixed(2),rel:v=>+v.toFixed(1)+'%',pct:v=>+v.toFixed(1)};
  let g='';
@@ -421,9 +425,10 @@ function draw(anim){
  const NT=narrow?3:5;for(let k=0;k<=NT;k++){const t=x0+(x1-x0)*k/NT;g+=`<text x="${X(t)}" y="${H-10}" class="ax" text-anchor="${k?k==NT?'end':'middle':'start'}">${fAxis(t*864e5)}</text>`}
  const pts=S[main],mc=col[main],Lp=pts.map((p,k)=>`${k?'L':'M'}${X(p.t).toFixed(1)} ${Y[main](p.v).toFixed(1)}`).join(''),A=`${Lp}L${X(pts.at(-1).t)} ${H-m.b}L${X(x0)} ${H-m.b}Z`;
  const a2=anim?' an':'';
+ let tr='';if(trendOn&&pts.length>=2&&pts.at(-1).t>pts[0].t){const ta=pts[0].t,tb=pts.at(-1).t,r=reg(pts.map(p=>[p.t-ta,p.v])),yy=t=>Y[main](r.m*(t-ta)+r.b).toFixed(1);tr=`<path d="M${X(ta).toFixed(1)} ${yy(ta)}L${X(tb).toFixed(1)} ${yy(tb)}" class="tr" clip-path="url(#trc)" style="stroke:${mc}"/>`}
  let pj='';if(proj)pj=`<path d="M${X(proj.t0)} ${Y.abs(proj.y0)}L${X(proj.t1)} ${Y.abs(proj.y1)}" class="pj${a2}"/><circle cx="${X(proj.t1)}" cy="${Y.abs(proj.y1)}" r="6" class="pm${a2}"/><text x="${X(proj.t1)}" y="${Y.abs(proj.y1)-14}" text-anchor="end" class="pt${a2}">${proj.y1} ${u}, ${dstr(proj.t1)}</text>`;
  const over=order.slice(1).map(k=>`<polyline fill="none" stroke="${col[k]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${S[k].map(p=>X(p.t).toFixed(1)+','+Y[k](p.v).toFixed(1)).join(' ')}"/>${S[k].map(p=>`<circle cx="${X(p.t)}" cy="${Y[k](p.v)}" r="3.2" fill="${col[k]}"${S[k].length>1?' class="pd"':''}/>`).join('')}`).join('');
- box.innerHTML=`<svg width="${W}" height="${H}"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mc}" stop-opacity=".35"/><stop offset="1" stop-color="${mc}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${A}" fill="url(#ga)" class="ar${anim==='all'?' an':''}"/><path d="${Lp}" pathLength="1" class="ln${anim==='all'?' an':''}" style="stroke:${mc}"/>${pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y[main](p.v)}" r="2.6" class="dt${pts.length>1?' sd':''}${anim==='all'?' an':''}" style="fill:${mc}"/>`).join('')}${pj}${over}${order.map((k,i)=>`<circle id="hv${i}" r="6" class="hv" style="stroke:${col[k]}"/>`).join('')}</svg><div class="tip"></div>`;
+ box.innerHTML=`<svg width="${W}" height="${H}"><defs><clipPath id="trc"><rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}"/></clipPath><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mc}" stop-opacity=".35"/><stop offset="1" stop-color="${mc}" stop-opacity="0"/></linearGradient></defs>${g}${tr}<path d="${A}" fill="url(#ga)" class="ar${anim==='all'?' an':''}"/><path d="${Lp}" pathLength="1" class="ln${anim==='all'?' an':''}" style="stroke:${mc}"/>${pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y[main](p.v)}" r="2.6" class="dt${pts.length>1?' sd':''}${anim==='all'?' an':''}" style="fill:${mc}"/>`).join('')}${pj}${over}${order.map((k,i)=>`<circle id="hv${i}" r="6" class="hv" style="stroke:${col[k]}"/>`).join('')}</svg><div class="tip"></div>`;
  const tip=box.querySelector('.tip'),hv=order.map((k,i)=>box.querySelector('#hv'+i)),hide=()=>{tip.style.opacity=0;hv.forEach(h=>h.style.opacity=0)};
  const lines={abs:p=>`<b style="color:${col.abs}">${p.v.toFixed(1)} ${u}${load?' est. 1RM':''}</b>`,rel:p=>`<b style="color:${col.rel}">${p.v.toFixed(0)}% of bodyweight</b>`};
  box.onpointerdown=box.onpointermove=ev=>{const x=ev.clientX-box.getBoundingClientRect().left;let b=pts[0],bd=1e9;for(const p of pts){const d=Math.abs(X(p.t)-x);if(d<bd){bd=d;b=p}}
@@ -457,16 +462,16 @@ $('.range').onclick=e=>{
  const b=e.target.closest('[data-range]');if(!b)return;
  window.progressRange=b.dataset.range;
  e.currentTarget.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ if(cur)paintHead();
  if(cur||bodyOn)draw();
 };
-// ---------- Upload ----------
+$('#trendBtn').classList.toggle('on',trendOn);$('#trendBtn').setAttribute('aria-pressed',trendOn);
+$('#trendg').onclick=e=>{const b=e.target.closest('button');if(!b)return;trendOn=!trendOn;b.classList.toggle('on',trendOn);b.setAttribute('aria-pressed',trendOn);try{localStorage.setItem('liftlog.trend.v1',trendOn?'1':'0')}catch(_){}if(cur)draw()};
 const TYPES=['Push','Pull','Legs','Mixed'],key=s=>s.toLowerCase().replace(/\s+/g,' ').trim(),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const API=(p,b)=>fetch(p,b&&{method:'POST',headers:{'X-Requested-With':'lift-log','Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>{const j=await r.json();if(r.status===401){location.replace('/login');throw Error('Sign-in required')}if(!r.ok)throw Error(j.error||r.statusText);return j});
 const rg=a=>a.length==1?dstr(a[0]):`${dstr(a[0])} to ${dstr(a.at(-1))} (${a.length} days)`;
-// Push/Pull/Legs from keywords in the exercise names: top category wins if it has 2x the runner-up's hits, else Mixed
 const KW={Push:n=>/\bbench|\bpush ?downs?\b|\blat(eral)? raises?\b/.test(n)||(/\bpress(es)?\b/.test(n)&&!/sled|leg/.test(n)),Pull:n=>/\bpull ?ups?\b|\brows?\b|\bshrugs?\b/.test(n)||(/\bcurls?\b/.test(n)&&!/leg/.test(n)),Legs:n=>/\bsquats?\b|\b(leg|sled) press|\bleg (curls?|extensions?)\b|\bback extensions?\b/.test(n)};
 function kwType(names){const c=Object.fromEntries(Object.keys(KW).map(k=>[k,names.filter(n=>KW[k](n.toLowerCase())).length])),s=Object.entries(c).sort((a,b)=>b[1]-a[1]);return !s[0][1]?null:s[1][1]&&s[0][1]<2*s[1][1]?'Mixed':s[0][0]}
-// fallback when no keyword matches: use whatever the same exercises were filed under in the last year
 function inferType(items){const R0=rows||[],L=R0.length?R0.at(-1).d:0,c={},ks=new Set(items.map(i=>key(i.name))),wanted=new Map();R0.forEach(r=>{if(r.d<=L-365)return;let w=wanted.get(r.e);if(w===undefined)wanted.set(r.e,w=ks.has(key(r.e)));if(w)c[r.t]=(c[r.t]||0)+1});const b=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return b?b[0]:'Mixed'}
 function parse(txt){
  const known=knownNames(),days=new Map(),errs=[],warns=[];let cd=null;
@@ -482,43 +487,30 @@ function parse(txt){
   if(!st.length){warns.push(at+`skipped "${ln}" (no sets)`);return}
   if(!tk.length||sets.some(x=>!(x[1]>0))){errs.push(at+`can't read "${ln}". Expected: Exercise weight/reps reps ...`);return}
   const nm=canonName(tk.join(' ')),runs=[];sets.forEach(([w,r])=>{const l=runs.at(-1);if(l&&l.w==w)l.r.push(r);else runs.push({w,r:[r]})});
-  const bw=isBW(nm),est=bw?bwEst(cd.d):null;runs.forEach(u=>u.t=bw?bwTot(nm,u.w,cd.d):u.w); // u.w is what was typed, u.t is what gets saved
+  const bw=isBW(nm),est=bw?bwEst(cd.d):null;runs.forEach(u=>u.t=bw?bwTot(nm,u.w,cd.d):u.w);
   cd.items.push({name:known.get(key(nm))||nm,isNew:!known.has(key(nm)),runs,bw,est})});
  const out=[...days.values()].sort((a,b)=>a.d-b.d);if(!out.length&&!errs.length&&txt.trim())errs.push('No dates found. Start each day with a date like 2/12/26');
  return{days:out,errs,warns}}
 const runLabel=(it,u)=>!it.bw?(u.w?u.w+' kg':'bodyweight'):u.w?`${fNum(it.est,1)} ${u.w<0?'\u2212':'+'} ${Math.abs(u.w)} = ${fNum(u.t,1)} kg`:`bodyweight ${fNum(u.t,1)} kg`;
-// The Upload window is gone: workouts are uploaded from a note with /wko-upload ** ... ** (see windows/notes/client.js), which uses parse() above.
-// day type: typed after the date, else guessed from the exercise names, else from what the same exercises were filed under before
 const planDays=days=>{days.forEach(d=>{d.type=d.type||kwType(d.items.map(i=>i.name))||inferType(d.items)});return days};
 const planRows=days=>days.flatMap(d=>d.items.flatMap(it=>it.runs.map(u=>[d.iso,d.type,it.name,u.t,u.r])));
-async function load(){build(await API('/api/data'));refreshList()}
-// ---------- Session ----------
-// Pick Push/Pull/Legs and the exercises from the last time you did that day type are filled in, weights included.
-// Every change is saved at once in this browser and shortly after as a draft file on the server (session_draft.json)
-// until Finish adds the session to the workbook.
+async function load(){build(await API('/api/data'));refreshList();if(typeof paint==='function')paint()}
 const LS_KEY='liftlog.session.v1',STYPES={Push:'#58a67d',Pull:'#66cdb1',Legs:'#cde58a'};
 const pad2=n=>String(n).padStart(2,'0');
 const dmy=n=>{const d=new Date(n*864e5);return`${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth()+1)}/${pad2(d.getUTCFullYear()%100)}`};
 const todayISO=()=>{const t=new Date();return`${t.getFullYear()}-${pad2(t.getMonth()+1)}-${pad2(t.getDate())}`};
 const r2=v=>Math.round(v*100)/100;
-// ----- bodyweight exercises -----
-// Any exercise whose name has pushup, pullup, chinup or dip in it is bodyweight work. In a session and in the Upload box you only type the EXTRA weight
-// (nothing or 0 = bodyweight, + = added, - = assisted). When it is saved, your estimated bodyweight on that day (bodyAt in windows/workout/client.js, or the first weight on record
-// for dates before the first weigh-in) is added on top, so the workbook holds the weight actually lifted. A leading "Weighted" is dropped from the name.
 const BW_RX=/\b(?:push[ -]?ups?|pull[ -]?ups?|chin[ -]?ups?|dips?)\b/i;
 const isBW=n=>BW_RX.test(String(n));
 const canonName=s=>{const n=String(s).trim().replace(/\s+/g,' ');return isBW(n)?n.replace(/^weighted[\s-]+/i,'').replace(/\s*\(weighted\)$/i,'').replace(/^./,c=>c.toUpperCase()):n};
 const bwEst=d=>{let b=bodyAt(d);if(b==null){const m=meas();b=m.length?m[0].w:null}return b};
 const bwTot=(n,extra,d)=>{if(!isBW(n))return extra;return Math.max(0,Math.round(((bwEst(d)||0)+(extra||0))*10)/10)};
-// saved total -> the extra part again (history is stored as totals); rounded to a quarter kilo so small changes to the weigh-in table don't show
 const bwExtra=(n,w,d)=>{if(!isBW(n)||!(w>0))return w;const b=bwEst(d);return b==null?w:Math.round((w-b)*4)/4};
 const fw=w=>w==null?'\u2013':w===0?'BW':(w<0?'\u2212':'')+Math.abs(w);
 const fwx=(n,w)=>isBW(n)&&w>0?'+'+w:fw(w);
 const bwNote=(x,s)=>{const d=dn(SES.date),e=s.w||0;return`Counts as bodyweight plus this: about ${fNum(bwEst(d),1)} kg on ${dmy(d)}${e?`, so ${fNum(bwTot(x.name,e,d),1)} kg in total`:''}.`};
 const pcs=p=>{const q=Math.round(p*10)/10;return(q>=0?'+':'\u2212')+Math.abs(q).toFixed(1)+'%'};
 let SES=null,SHEET=null,sesNote='',sesBusy=false,sesDirty=false,pushT=0,pushing=false,pushAgain=false,rq=0,openEx=0,dragEx=null;
-// history helpers (rows come from /api/data: {d: day number, t: day type, e: exercise, w: weight, r: [reps]})
-// Rows grouped by exercise and by day, rebuilt only when the history is reloaded.
 let history=null;
 function indexed(){
  if(history&&history.src===rows&&history.size===rows.length)return history;
@@ -528,23 +520,18 @@ function indexed(){
  return history={src:rows,size:rows.length,byEx,byDate,names:null};
 }
 const rowsFor=e=>indexed().byEx.get(e)||[];
-// lower-cased name -> the spelling used in the workbook
 const knownNames=()=>{if(!rows)return new Map();const h=indexed();return h.names||=new Map(rows.map(r=>[key(r.e),r.e]))};
-const setsOn=(e,d)=>rowsFor(e).filter(r=>r.d===d).flatMap(r=>r.r.map(x=>({w:bwExtra(e,r.w,d),t:r.w,r:x}))); // w: what you type for it (extra weight for bodyweight work), t: what was saved
+const setsOn=(e,d)=>rowsFor(e).filter(r=>r.d===d).flatMap(r=>r.r.map(x=>({w:bwExtra(e,r.w,d),t:r.w,r:x})));
 const lastDay=e=>rowsFor(e).reduce((m,r)=>r.d>m?r.d:m,-1);
 const isLoad=e=>{const rs=rowsFor(e);return!rs.length||rs.filter(r=>r.w>0).length*2>=rs.length};
 const bestOf=(e,load)=>{let b=null;for(const r of rowsFor(e))for(const x of r.r){const v=load?(r.w>0?e1rm(r.w,x):null):x;if(v!=null&&(!b||v>b.v||(v===b.v&&r.d>=b.d)))b={v,d:r.d}}return b};
 const lastOfType=t=>{const d=[...days].reverse().find(x=>dayType[x]===t);return d==null?null:{d,names:[...new Set((indexed().byDate.get(d)||[]).map(r=>r.e))]}};
 const refSet=(x,i)=>{const L=x.refD>=0?setsOn(x.name,x.refD):[];return L.length?L[Math.min(i,L.length-1)]:null};
-// ----- machine notes: a short line shown in blue next to an exercise's name -----
-// Kept per exercise name in this browser (so the next session starts with it) and copied into the session draft (so a session carried to another device keeps it).
 const LS_NOTES='liftlog.exnotes.v1';
 const noteMap=()=>{try{const m=JSON.parse(localStorage.getItem(LS_NOTES));return m&&typeof m==='object'&&!Array.isArray(m)?m:{}}catch(e){return{}}};
 const noteFor=name=>{const v=noteMap()[key(name)];return typeof v==='string'?v:''};
 function noteSave(name,text){try{const m=noteMap(),k=key(name);if(text)m[k]=text;else delete m[k];localStorage.setItem(LS_NOTES,JSON.stringify(m))}catch(e){}}
 const seedNotes=()=>{if(SES)SES.ex.forEach(x=>{if(x.note&&!noteFor(x.name))noteSave(x.name,x.note)})};
-// ----- press and hold: fn(element) runs after `ms` of holding still on something matching `sel`; the click that ends the hold is swallowed, however long the hold lasted -----
-// While you hold, the element dims a little so you can see it is working. Moving more than 12px (scrolling, dragging) cancels the hold.
 let lxHeldAt=0;
 function onHold(root,sel,fn,ms=500){
  let t=0,sx=0,sy=0,el=null,id=null,dim=0,swallow=false;
@@ -566,7 +553,6 @@ const mkEx=(name,refD)=>{const L=refD>=0?setsOn(name,refD):[],n=noteFor(name);re
 const okDraft=d=>d&&typeof d==='object'&&STYPES.hasOwnProperty(d.type)&&/^\d{4}-\d\d-\d\d$/.test(d.date)&&Array.isArray(d.ex)&&d.ex.every(x=>x&&typeof x.name==='string'&&(x.note==null||typeof x.note==='string')&&Number.isFinite(x.refD)&&Array.isArray(x.ss)&&x.ss.length>=1&&x.ss.length<=4&&x.ss.every(s=>s&&(s.w==null||Number.isFinite(s.w))&&(s.r==null||Number.isFinite(s.r))));
 const done=x=>x.ss.some(s=>s.r>0);
 const rhint=()=>{const g=refSet(SES.ex[SHEET.ei],SHEET.si);return g?`Last time: ${g.r}`+(SHEET.touched?'':'. Drag the slider or tap the number to log this set.'):(SHEET.touched?'':'Drag the slider or tap the number to log this set.')};
-// ----- autosave: browser storage at once, server temp file after a short pause -----
 function persistLocal(dirty){try{if(SES||dirty)localStorage.setItem(LS_KEY,JSON.stringify({d:SES,dirty}));else localStorage.removeItem(LS_KEY)}catch(e){}}
 function touch(){SES.updatedAt=Date.now();sesDirty=true;persistLocal(true);schedulePush()}
 function schedulePush(){clearTimeout(pushT);pushT=setTimeout(push,450)}
@@ -578,7 +564,7 @@ async function push(){
   if(r.status===401){location.replace('/login');throw 0}
   if(!r.ok)throw 0;
   if(SES===sent&&(SES?SES.updatedAt:0)===stamp){sesDirty=false;persistLocal(false)}
- }catch(e){/* stays dirty; retried on the next change, when the page is hidden or the connection returns */}
+ }catch(e){}
  pushing=false;if(pushAgain){pushAgain=false;push()}
 }
 function clearDraft(){lxUndoClear();SES=null;sesDirty=true;persistLocal(true);clearTimeout(pushT);return push()}
@@ -588,7 +574,6 @@ async function loadDraft(){
  let S=null,reached=true;
  try{S=await API('/api/session');if(S&&!okDraft(S))S=null}catch(e){reached=false}
  if(!reached){SES=L&&L.d||null;sesDirty=!!(L&&L.dirty);seedNotes();return}
- // unsent local edits win if they are newer; otherwise the server copy is the truth (also picks up another device's draft)
  if(L&&L.dirty&&(L.d===null||!S||L.d.updatedAt>=S.updatedAt)){SES=L.d;sesDirty=true;schedulePush()}
  else{SES=S;sesDirty=false;persistLocal(false)}
  seedNotes();
@@ -596,8 +581,6 @@ async function loadDraft(){
 addEventListener('visibilitychange',()=>{if(document.hidden&&sesDirty){clearTimeout(pushT);push()}});
 addEventListener('pagehide',()=>{if(sesDirty){clearTimeout(pushT);push()}});
 addEventListener('online',()=>{if(sesDirty)push()});
-// ----- undo: deleting or restoring doesn't ask first; an Undo button appears top right until you change menu -----
-// (lx = lift log: these names are prefixed so they can't clash with anything in the app modules)
 const lxUndoStack=[];
 function lxUndoPaint(){
  const b=$('#lxUndo'),t=lxUndoStack.at(-1);
@@ -610,9 +593,7 @@ function lxUndoAdd(label,fn){
 }
 function lxUndoClear(){if(lxUndoStack.length){lxUndoStack.length=0;lxUndoPaint()}}
 $('#lxUndo').onclick=async()=>{const u=lxUndoStack.pop();lxUndoPaint();if(u)try{await u.fn()}catch(e){}};
-// leaving the app for Home (main.js sets data-app on the body) also closes it
 new MutationObserver(lxUndoClear).observe(document.body,{attributes:true,attributeFilter:['data-app']});
-// ----- rename: press and hold the name, choose Change name, type, Enter -----
 function lxRename(raw){
  const ei=SHEET.ei,x=SES.ex[ei],nm=canonName(raw),err=$('#rerr');
  if(!nm){err.textContent='Type a name first.';return}
@@ -621,19 +602,17 @@ function lxRename(raw){
   if(SES.ex.some((o,i)=>i!==ei&&key(o.name)==key(name))){err.textContent='That exercise is already in this session.';return}
   const fresh=x.ss.every(s=>s.w==null&&!(s.r>0));
   x.name=name;x.refD=lastDay(name);
-  const nn=noteFor(name);if(nn)x.note=nn;else if(x.note)noteSave(name,x.note); // the new name's own note wins, otherwise the note comes along
-  if(fresh)x.ss.forEach((s,i)=>{const g=refSet(x,i);s.w=g?g.w:null}); // nothing entered yet: take the new exercise's last weights
+  const nn=noteFor(name);if(nn)x.note=nn;else if(x.note)noteSave(name,x.note);
+  if(fresh)x.ss.forEach((s,i)=>{const g=refSet(x,i);s.w=g?g.w:null});
   touch();
  }
  closeSheet();
 }
-// ----- note: saved on the exercise in this session and kept for that exercise name -----
 function lxNoteSave(raw){
  const x=SES.ex[SHEET.ei],t=String(raw).trim().replace(/\s+/g,' ').slice(0,80);
  if((x.note||'')!==t){if(t)x.note=t;else delete x.note;noteSave(x.name,t);touch()}
  closeSheet();
 }
-// ----- rendering -----
 const renderSes=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;paintSes()})};
 function paintSes(){
  const root=$('#sesRoot');
@@ -662,17 +641,14 @@ function exCard(x,ei){
  const open=ei===openEx,compact=!open;
  let summary='';
  if(compact&&done(x)){
-  // folded and filled in: weight on top, reps underneath, one small column per set, no units (shown wherever the exercise is in the list, not only above the open one)
   summary=`<div class="compact-summary">${x.ss.map((s,si)=>`<span class="cset" aria-label="Set ${si+1}: ${s.w==null?'no weight':s.w===0?'bodyweight':s.w+' kg'}, ${s.r>0?s.r+' reps':'not done'}"><b>${fwx(x.name,s.w)}</b><i>${s.r>0?s.r:'\u2013'}</i></span>`).join('')}</div>`;
  }
- // press and hold a name for the menu (Change name / Add note); a tap on a folded exercise's name opens it. The note shows in blue beside the name.
  const name=`<div class="xtitle"><button class="xname${compact?'':' static'}" data-act="name" data-e="${ei}" title="${compact?'Tap to open, hold for options':'Hold for options'}" aria-haspopup="menu">${esc(x.name)}</button>${x.note?`<span class="xnote">${esc(x.note)}</span>`:''}</div>`;
  return`<section class="xc${compact?' compact':''}" data-ex="${ei}">
   <div class="xh">${name}${compact?summary:''}<div class="xc-actions"><button class="move-ex" data-act="moveex" data-e="${ei}" aria-label="Drag to reorder exercise" title="Drag to reorder">≡</button><button class="delete-ex" data-act="delex" data-e="${ei}" aria-label="Delete exercise" title="Delete exercise">−</button></div></div>
   <div class="xc-body${compact?' closed':''}"><div>${body}${x.ss.length<4?`<button class="ad" data-act="addset" data-e="${ei}">+ Add 4th set</button>`:''}</div></div>
  </section>`;
 }
-// ----- 1RM and comparisons for the rep sheet -----
 function compare(x,si,w,r){
  const load=isLoad(x.name),f=(ww,rr)=>load?(ww>0?e1rm(ww,rr):null):rr;
  const rs=refSet(x,si),tot=isBW(x.name)?bwTot(x.name,w,dn(SES.date)):w,last=rs&&f(rs.t,rs.r)!=null?{v:f(rs.t,rs.r),d:x.refD}:null;
@@ -684,11 +660,9 @@ function cmpHtml(c){
  const row=(lab,o)=>{if(!o)return`<div class="cr"><span class="lb">${lab}</span><span class="dt">No history yet</span></div>`;
   const p=(c.cur/o.v-1)*100,q=Math.round(p*10)/10;
   return`<div class="cr"><span class="lb">${lab}</span><span class="pc ${q>0?'up':q<0?'dn':''}">${pcs(p)}</span><span class="dt">${nf(o.v)} \u00b7 ${dmy(o.d)}</span></div>`};
- // when the last session is also the all-time best the two comparisons are identical, so show one
  const same=c.last&&c.best&&Math.abs(c.last.v-c.best.v)<.05;
  return same?row('Last session \u00b7 all-time best',c.last):row('Last session',c.last)+row('All-time best',c.best);
 }
-// ----- sheets -----
 function rnHtml(edit){
  const v=SHEET.val,ghost=!SHEET.touched&&!(SES.ex[SHEET.ei].ss[SHEET.si].r>0);
  return(edit?`<input id="rin" class="rin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="${v}" aria-label="Reps">`:`<button id="rn" class="rn${ghost?' gh':''}" aria-label="Tap to type a number of reps">${v}</button>`)+'<span>reps</span>';
@@ -819,7 +793,6 @@ $('#sesRoot').onclick=e=>{
   if(ei!==openEx){openEx=ei;touch();renderSes();setTimeout(()=>{$$('[data-ex="'+ei+'"]')[0]?.scrollIntoView({behavior:R?'auto':'smooth',block:'nearest'})},80)}
  }
  else if(a=='delex'){
-  // no "are you sure" pop-up: delete now, offer Undo
   const x=SES.ex[ei];if(!x)return;
   SES.ex.splice(ei,1);
   if(openEx>=SES.ex.length)openEx=Math.max(0,SES.ex.length-1);
@@ -846,7 +819,6 @@ $('#sesRoot').onclick=e=>{
  else if(a=='discard')openSheet('disc');
 };
 $('#sesRoot').addEventListener('keydown',e=>{if(e.key=='F2'&&SES){const b=e.target.closest&&e.target.closest('.xname');if(b){e.preventDefault();openSheet('ren',+b.dataset.e)}}});
-// ----- hold an exercise name: a menu with Change name and Add note -----
 let lxMenu=null;
 function lxMenuClose(){if(!lxMenu)return;lxMenu.el.remove();removeEventListener('pointerdown',lxMenu.away,true);removeEventListener('scroll',lxMenuClose,true);removeEventListener('keydown',lxMenu.key,true);lxMenu=null}
 function lxMenuOpen(btn){
@@ -868,12 +840,8 @@ function lxMenuOpen(btn){
  m.querySelector('button').focus({preventScroll:true});
 }
 onHold($('#sesRoot'),'.xname[data-act="name"]',lxMenuOpen);
-// right-click, or the menu key on a keyboard, opens the same menu; no browser menu (or text selection callout) on a long press
 $('#sesRoot').addEventListener('contextmenu',e=>{const b=e.target.closest('.xname[data-act="name"]');if(!b)return;e.preventDefault();lxHeldAt=performance.now();lxMenuOpen(b)});
 $('#sesRoot').onchange=e=>{if(e.target.id=='sdate'&&e.target.value&&SES){SES.date=e.target.value;touch();paintSes()}};
-// ----- drag to reorder -----
-// Nothing is re-rendered while dragging: the grabbed card is moved with translate, the cards it passes slide by its height,
-// and the new order is only written (and the list redrawn) when you let go, after the card has settled into its slot.
 let lxDrag=null;
 $('#sesRoot').addEventListener('pointerdown',e=>{
  const b=e.target.closest('[data-act="moveex"]');if(!b||!SES||lxDrag||e.button>0)return;
@@ -890,7 +858,6 @@ $('#sesRoot').addEventListener('pointerdown',e=>{
 function lxDragMove(e){if(lxDrag&&e.pointerId===lxDrag.id)lxDrag.y=e.clientY}
 function lxDragTick(){
  const d=lxDrag;if(!d)return;
- // scroll the page when the card is held near the top or bottom edge
  const bar=$('.sbar'),nav=$('nav'),top=(bar?bar.getBoundingClientRect().bottom:0)+36,
   bot=Math.min(innerHeight,getComputedStyle(nav).position=='fixed'?nav.getBoundingClientRect().top:innerHeight)-48;
  if(d.y<top)scrollBy(0,-Math.min(18,(top-d.y)/3+2));else if(d.y>bot)scrollBy(0,Math.min(18,(d.y-bot)/3+2));
@@ -899,10 +866,8 @@ function lxDragTick(){
 }
 function lxDragPlace(){
  const d=lxDrag,{cards,from,gap}=d,me=cards[from],end=cards.at(-1);
- // the card follows the pointer (scroll included) but stays inside the list
  const dy=Math.max(cards[0].top-me.top,Math.min(end.top+end.h-me.h-me.top,d.y-d.y0+(scrollY-d.sy)));
  me.el.style.translate=`0 ${dy}px`;
- // which slot is it over? it swaps with a neighbour once its leading edge is past that neighbour's middle
  const t=me.top+dy,b=t+me.h;let to=from;
  while(to<cards.length-1&&b>cards[to+1].top+cards[to+1].h/2)to++;
  while(to>0&&t<cards[to-1].top+cards[to-1].h/2)to--;
@@ -914,9 +879,8 @@ function lxDragEnd(e){
  const d=lxDrag;if(!d||e.pointerId!==d.id)return;
  removeEventListener('pointermove',lxDragMove);removeEventListener('pointerup',lxDragEnd);removeEventListener('pointercancel',lxDragEnd);
  cancelAnimationFrame(d.raf);
- if(e.type!='pointercancel'){d.y=e.clientY;lxDragPlace()} // settle on exactly where the pointer was let go
+ if(e.type!='pointercancel'){d.y=e.clientY;lxDragPlace()}
  const {cards,from,gap}=d,to=e.type=='pointercancel'?from:d.to,me=cards[from];
- // where the card comes to rest: the total height of the cards it passed
  let fy=0;
  if(to>from)for(let i=from+1;i<=to;i++)fy+=cards[i].h+gap;else for(let i=to;i<from;i++)fy-=cards[i].h+gap;
  if(to===from)cards.forEach((k,i)=>{if(i!==from)k.el.style.translate='0 0px'});
@@ -965,9 +929,7 @@ $('#sheet').onclick=e=>{
  else if(h=='save')saveSes();
  else if(h=='drop'){closeSheet();sesNote='';clearDraft();paintSes()}
 };
-// keep the sheet above the on-screen keyboard
 if(window.visualViewport){const kb=()=>$('#sheet').style.setProperty('--kb',Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop)+'px');visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb)}
-// body.gv is set while a graph window (Progress or Work) is on screen; the landscape layout in app-shell.js keys off it
 const gv=()=>document.body.classList.toggle('gv',!!document.querySelector('#prog.on,#work.on'));
 function setTab(v){
  if($('nav .on')?.dataset.v!==v)lxUndoClear();
@@ -979,7 +941,6 @@ function setTab(v){
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.v)};
 let resizeFrame=0;
 addEventListener('resize',()=>{resizeFrame||=requestAnimationFrame(()=>{resizeFrame=0;const b=$('nav .on'),p=$('.pill');if(b.dataset.v=='prog')draw();p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`})});
-// the back arrow (#back) is wired in main.js: it closes whatever is open, otherwise leaves the app for Home. Tabs have no history.
 
 </script><script>
 fetch('/settings.json').then(r=>r.ok?r.json():null).then(s=>{

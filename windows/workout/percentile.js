@@ -1,17 +1,9 @@
 'use strict';
-// ---------- Percentile scoring for Progress ----------
-// Built from the bench-press-percentile mini app. Right-click (or press and hold) an exercise name in Progress and choose
-// "Add percentile scoring", then paste a Strength Level standards link such as
-//   https://strengthlevel.com/strength-standards/bench-press/kg
-// The server fetches the page (GET /api/standards, windows/workout/api.js), percentile-model.js reads the table and fits the
-// distribution, and the result is saved in this browser per exercise (localStorage "liftlog.pct.v1"), the same way the
-// mini app saved it. Age comes from a date of birth, bodyweight and height from the Measurements history.
-// Loaded after client.js and before the other windows (see apps.js).
 (function () {
 const B = window.BenchCalc, AGE = window.PCT_AGE;
 const LS = 'liftlog.pct.v1', CACHE_VERSION = 1, MIN_AGE = 13, AGE_STEP = 1 / 12, MIN_BW = 47, MAX_BW = 80;
-const C = { abs: '#a3d96b', rel: '#5aa9ff', pct: '#d96cf2' }; // absolute: yellowy green, relative: blue, percentile: purple-pink
-const BAND = ['#7f948a', '#66cdb1', '#58e0b0', '#a3d96b', '#cde58a', '#d96cf2']; // Untrained, Beginner ... Elite
+const C = { abs: '#a3d96b', rel: '#5aa9ff', pct: '#d96cf2' };
+const BAND = ['#7f948a', '#66cdb1', '#58e0b0', '#a3d96b', '#cde58a', '#d96cf2'];
 const NAMES = ['Untrained', ...B.CATS];
 const AGE_MODEL = B.AgeModel({ byAge: AGE.byAge, youthMultipliers: AGE.youthMultipliers });
 
@@ -25,7 +17,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .tip .pcw .ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.tip .pcw .pb{display:block;color:var(--mute)}
 .tip .pcm{display:block;margin-top:6px}.pcm text{fill:var(--mute);font-size:9px}.pcm .g2{stroke:#ffffff14}
 .tip .pcx{margin-top:4px;font-size:11px;color:var(--amber)}
-#pcdlg{margin:auto;width:min(480px,calc(100% - 20px));max-height:90dvh;padding:18px;border:1px solid #ffffff22;border-radius:24px;background:linear-gradient(160deg,var(--t1),var(--t2));color:var(--ink)}
+#pcdlg{margin:auto;width:min(480px,calc(100% - 20px));max-height:calc(90 * var(--dvh));padding:18px;border:1px solid #ffffff22;border-radius:24px;background:linear-gradient(160deg,var(--t1),var(--t2));color:var(--ink)}
 #pcdlg::backdrop{background:#05060fcc}#pcdlg form{display:grid;gap:10px}#pcdlg h3{font-size:19px;letter-spacing:-.02em}
 #pcdlg label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 #pcdlg .btn.good{background:linear-gradient(135deg,#52e38f,#25b866);color:#04210f}
@@ -39,8 +31,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @media(prefers-reduced-motion:reduce){.pc-spin{animation:none}.pc-msg svg{animation:none;stroke-dashoffset:0}}
 </style>`);
 
-// ---------- saved links ----------
-// { dob: 'YYYY-MM-DD', links: { <exercise name, lower case>: { url, slug, cache } } }
 let store = null;
 const emptyStore = () => ({ dob: '', links: {} });
 function readStore() {
@@ -64,7 +54,6 @@ function isValidCache(c, slug) {
     c.calculationRows.length >= 2 && c.calculationRows.every((row, i, rows) => i === 0 || row[0] > rows[i - 1][0]) &&
     c.calculationRows[0][0] === MIN_BW && c.calculationRows[c.calculationRows.length - 1][0] === MAX_BW;
 }
-// the part of the standards that is kept: bodyweight rows inside 47-80 kg plus model rows at both ends, and the monthly age factors (as in the mini app)
 function makeCache(slug, data, engine) {
   const sourceRows = data.byBodyweight.filter(r => r[0] >= MIN_BW && r[0] <= MAX_BW), calc = sourceRows.slice();
   [MIN_BW, MAX_BW].forEach(bw => { if (!calc.some(r => r[0] === bw)) calc.push([bw, ...engine.dist(30, bw).thr]); });
@@ -75,7 +64,6 @@ function makeCache(slug, data, engine) {
 }
 const engines = new Map(), scores = new Map(), minis = new Map();
 const flush = () => { engines.clear(); scores.clear(); minis.clear(); };
-// the saved link for an exercise with its ready-to-use engine, or null
 function link(name) {
   const rec = getStore().links[key(name)];
   if (!rec || !isValidCache(rec.cache, rec.slug)) return null;
@@ -90,8 +78,7 @@ function link(name) {
 const linked = name => !!link(name);
 addEventListener('storage', e => { if (e.key === LS || e.key === null) { store = null; flush(); } });
 
-// ---------- age, bodyweight, height on a day ----------
-const dobDefault = () => { const t = new Date(); return `${t.getFullYear() - 16}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`; }; // the mini app starts at age 16
+const dobDefault = () => { const t = new Date(); return `${t.getFullYear() - 16}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`; };
 const validDob = s => /^\d{4}-\d\d-\d\d$/.test(s) && s >= '1920-01-01' && s <= todayISO();
 const dobNow = () => validDob(getStore().dob) ? getStore().dob : dobDefault();
 const ageAt = t => (t - dn(dobNow())) / 365.25;
@@ -103,27 +90,23 @@ function heightAt(d) {
   return m.at(-1).h;
 }
 
-// ---------- scoring ----------
-// p: a Progress point { t: day, w: weight lifted, r: reps, y: estimated 1RM }. Ordinary lifts are scored on the estimated 1RM.
-// Bodyweight lifts (pull-ups, dips ...) are stored as bodyweight + extra, and Strength Level's tables are for the weight ADDED
-// on top of bodyweight (negative = assisted), so those are scored on estimated 1RM minus bodyweight.
 function score(name, p) {
   const L = link(name); if (!L) return null;
   const ck = `${key(name)}|${L.cache.savedAt}|${dobNow()}|${p.t}|${p.y}`;
   if (scores.has(ck)) return scores.get(ck);
   const bw = bwEst(p.t); let sc = null;
   if (bw > 0) {
-    const age = ageAt(p.t), d = L.eng.dist(age, bw), x = isBW(name) ? p.y - bw : p.y;
-    sc = { pct: d.cdf(x) * 100, x, bw, h: heightAt(p.t), age, d, added: isBW(name), shift: L.eng.shift };
+    const conv = !!L.cache.meta.bodyweightRelative, added = isBW(name) && !conv;
+    const age = ageAt(p.t), d = L.eng.dist(age, bw), x = added ? p.y - bw : p.y;
+    sc = { pct: d.cdf(x) * 100, x, bw, h: heightAt(p.t), age, d, added, conv, shift: L.eng.shift };
   }
   scores.set(ck, sc); return sc;
 }
 const points = (name, pts) => pts.map(p => { const sc = score(name, p); return sc && { ...p, v: sc.pct, sc }; }).filter(Boolean);
 const pctText = p => p < 0.1 ? '<0.1' : p > 99.9 ? '>99.9' : p.toFixed(1);
 const catIdx = (thr, x) => thr.filter(t => x >= t).length;
-const sgn = v => (v < 0 ? '\u2212' : '+') + Math.abs(v).toFixed(1); // added weight: +10.0 / \u22125.0 (assisted)
+const sgn = v => (v < 0 ? '\u2212' : '+') + Math.abs(v).toFixed(1);
 
-// ---------- the small distribution graph (the mini app's chart, scaled down, in the app's colours) ----------
 const PG = Array.from({ length: 81 }, (_, i) => 0.001 + i * (0.998 / 80));
 function nice(raw) { const k = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / k; return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * k; }
 function miniChart(sc) {
@@ -144,7 +127,6 @@ function miniChart(sc) {
   s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${m.t}" y2="${m.t + ih}" stroke="#fff" stroke-dasharray="4 3" opacity=".85"/><line x1="${m.l}" x2="${X.toFixed(1)}" y1="${Y.toFixed(1)}" y2="${Y.toFixed(1)}" stroke="#fff" stroke-dasharray="2 3" opacity=".5"/><circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="4.5" fill="#fff" stroke="${BAND[catIdx(thr, sc.x)]}" stroke-width="2.5"/>`;
   return s + '</svg>';
 }
-// the percentile block that goes at the bottom of a hover tooltip
 function tipHtml(name, p) {
   const sc = score(name, p); if (!sc) return '';
   const ck = `${key(name)}|${link(name).cache.savedAt}|${dobNow()}|${p.t}|${p.y}`;
@@ -153,10 +135,10 @@ function tipHtml(name, p) {
   return `<span class="pcw"><span class="ph"><b style="color:${C.pct}">Percentile ${pctText(sc.pct)}</b><b style="color:${BAND[ci]}">${NAMES[ci]}</b></span>` +
     `<span class="pb">${fNum(sc.bw, 1)} kg \u00b7 ${sc.h.toFixed(2)} in \u00b7 age ${ageText(sc.age)}</span>` +
     (sc.added ? `<span class="pb">Scored on added weight: ${sgn(sc.x)} kg est. 1RM</span>` : '') +
+    (sc.conv ? `<span class="pb">Bodyweight exercise: scored on total load (bodyweight + added weight)</span>` : '') +
     chart + (off.length ? `<span class="pcx">${off.join(' and ')} outside the published range, extrapolated</span>` : '') + '</span>';
 }
 
-// ---------- the right-click / hold menu on an exercise name in Progress ----------
 let menu = null;
 function menuClose() {
   if (!menu) return;
@@ -186,7 +168,6 @@ function menuOpen(btn, ev) {
   m.querySelector('button').focus({ preventScroll: true });
 }
 
-// ---------- dialogs ----------
 function openDialog(html) {
   $('#pcdlg')?.remove();
   const d = document.createElement('dialog'); d.id = 'pcdlg'; d.innerHTML = html; document.body.append(d);
@@ -198,11 +179,10 @@ function noteDialog(name) {
     <input class="fi" id="pcnote" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Note" value="${esc(noteFor(name))}">
     <div class="fl"><button class="btn alt" value="no" formnovalidate>Cancel</button><span class="g"></span><button class="btn good" value="ok">Save</button></div></form>`);
   const inp = d.querySelector('#pcnote'), ok = d.querySelector('.btn.good');
-  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } }; // Enter would otherwise press Cancel, the first button
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
   d.addEventListener('close', () => { if (d.returnValue !== 'ok') return; noteSave(name, inp.value.trim().replace(/\s+/g, ' ')); if (cur && cur.e === name) paintTitle(name); });
   d.showModal(); inp.focus(); inp.select();
 }
-// a link pasted by the user -> the canonical metric standards URL (accepts a missing https://, www., /lb, a trailing slash, query strings)
 function normalize(raw) {
   let t = String(raw || '').trim(); if (!t) throw new Error('Paste a Strength Level link first.');
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = 'https://' + t;
@@ -217,21 +197,21 @@ async function fetchStandards(url) {
   let res; try { res = await fetch('/api/standards?url=' + encodeURIComponent(url)); } catch (e) { throw new Error('Could not reach the app server. Check your connection and try again.'); }
   if (res.status === 401) { location.replace('/login'); throw new Error('Sign-in required'); }
   if (!res.ok) { let m = ''; try { m = (await res.json()).error; } catch (e) {} throw new Error(m || `Strength Level could not be reached (${res.status}).`); }
-  const data = B.parseStrengthLevelStandards(await res.text(), url); // throws when the page is not a usable standards table
+  const data = B.parseStrengthLevelStandards(await res.text(), url);
   return { slug, data, cache: makeCache(slug, data, B.Engine(data, AGE_MODEL)) };
 }
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
 function linkDialog(name) {
   const cur0 = link(name), dobVal = dobNow();
   const d = openDialog(`<form method="dialog"><h3>Percentile scoring</h3>
-    <p class="sub">${esc(name)}: paste the Strength Level standards link for this exercise, like <span style="word-break:break-all">https://strengthlevel.com/strength-standards/bench-press/kg</span>. ${isBW(name) ? 'For bodyweight lifts the table is for weight added on top of bodyweight, so your sets are scored on that. ' : ''}Each point is then scored against male lifters of your age and bodyweight on that day.</p>
+    <p class="sub">${esc(name)}: paste the Strength Level standards link for this exercise, like <span style="word-break:break-all">https://strengthlevel.com/strength-standards/bench-press/kg</span>. Bodyweight exercises such as pull-ups work too: the 1RM table\u2019s + and \u2212 weights are added to each row\u2019s bodyweight, then it is used like any other table. Each point is then scored against male lifters of your age and bodyweight on that day.</p>
     <input class="fi" id="pcurl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="https://strengthlevel.com/strength-standards/\u2026/kg" aria-label="Strength Level link" value="${esc(cur0 ? cur0.url : '')}">
     <label>Date of birth (your age on each lift comes from this)<input class="fi" id="pcdob" type="date" min="1920-01-01" max="${todayISO()}" value="${dobVal}" required></label>
     <div class="pc-msg${cur0 ? ' ok' : ''}" id="pcmsg" role="status" aria-live="polite">${cur0 ? CHECK + `<span>Linked: ${esc(cur0.cache.meta.exercise)}. Paste a different link to change it.</span>` : ''}</div>
     <div class="fl">${cur0 ? '<button class="btn alt" type="button" id="pcrm">Remove</button>' : ''}<span class="g"></span><button class="btn alt" value="no" formnovalidate>Cancel</button><button class="btn pk2" type="button" id="pcgo">${cur0 ? 'Update link' : 'Link'}</button></div></form>`);
   const url = d.querySelector('#pcurl'), dob = d.querySelector('#pcdob'), msg = d.querySelector('#pcmsg'), go = d.querySelector('#pcgo'), rm = d.querySelector('#pcrm');
   const say = (kind, html) => { msg.className = 'pc-msg' + (kind ? ' ' + kind : ''); msg.innerHTML = html; };
-  const refresh = () => { // the graph shows the new state at once
+  const refresh = () => {
     $$('#list button[data-e]').forEach(b => { if (b.dataset.e === name) paintBadge(b); });
     if (cur && cur.e === name) { syncStrength(); paintHead(); draw(); }
   };
@@ -247,7 +227,7 @@ function linkDialog(name) {
       s.dob = dob.value; s.links[key(name)] = { url: norm, slug: got.slug, cache: got.cache };
       if (!writeStore()) throw new Error('The link works, but this browser would not save it (storage is full or blocked).');
       flush();
-      say('ok', CHECK + `<span>Percentile linked: ${esc(got.data.meta.exercise)} (${got.data.byBodyweight.length} bodyweight rows).</span>`);
+      say('ok', CHECK + `<span>Percentile linked: ${esc(got.data.meta.exercise)} (${got.data.byBodyweight.length} bodyweight rows${got.data.meta.bodyweightRelative ? ', bodyweight \u00b1 weight table converted to total loads' : ''}).</span>`);
       success(); refresh();
       setTimeout(() => { if (d.isConnected) d.close('linked'); }, 1300);
     } catch (e) {
@@ -265,13 +245,11 @@ function linkDialog(name) {
   d.showModal(); url.focus(); url.select();
 }
 
-// ---------- small hooks used by the Progress list and rename ----------
 function paintBadge(btn) {
   const b = btn.querySelector('b'); if (!b) return;
   b.querySelector('.pcb')?.remove();
   if (linked(btn.dataset.e)) b.insertAdjacentHTML('afterbegin', '<i class="pcb" title="Percentile scoring linked">%</i>');
 }
-// renaming an exercise everywhere takes its percentile link with it; returns what to hand back to restore()
 function move(from, to) {
   const s = getStore(), a = key(from), b = key(to);
   if (a === b || !s.links[a] || s.links[b]) return false;

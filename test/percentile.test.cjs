@@ -50,22 +50,30 @@ test('a positive table needs no shift and reads as the mini app did', () => {
   assert.ok(Math.abs(d.cdf(d.thr[2]) - 0.5) < 1e-6);
 });
 
-test('assisted (negative) standards with signs and kg suffixes are read and reproduced', () => {
+test('assisted standards are converted to total load and negative tables remain modelable', () => {
   const published = [[50, -22, -8, 10, 30, 51], [60, -18, -1, 18, 41, 64], [70, -13, 4, 27, 52, 78], [80, -9, 8, 34, 63, 93], [90, -5, 13, 41, 72, 103], [100, -2, 17, 47, 80, 112]];
   const shown = published.map(row => row.map((value, i) => i === 0 ? value : `${value < 0 ? '\u2212' : '+'}${Math.abs(value)} kg`));
   const data = B.parseStrengthLevelStandards(page('Weighted Pull Ups Standards (kg)', shown), 'https://strengthlevel.com/strength-standards/weighted-pull-ups/kg');
-  assert.ok(data.shift > 0, 'a shift is fitted');
-  assert.deepStrictEqual(data.byBodyweight[0], published[0]);
+  const totalLoads = published.map(row => [row[0], ...row.slice(1).map(value => Math.round((row[0] + value) * 100) / 100)]);
+  assert.strictEqual(data.shift, 0, 'positive total loads do not need a shift');
+  assert.deepStrictEqual(data.byBodyweight[0], totalLoads[0]);
   const engine = B.Engine(data, ageModel);
-  for (const row of published) {
+  for (const row of totalLoads) {
     const d = engine.dist(30, row[0]);
     d.thr.forEach((value, i) => assert.ok(Math.abs(value - row[i + 1]) < 3.5, `${row[0]} kg level ${i}: ${value} vs ${row[i + 1]}`));
   }
+  const shift = B.fitShift(published);
+  assert.ok(shift > 0, 'a shift is fitted for standards that remain non-positive');
+  const shifted = B.Engine({ byBodyweight: published, shift }, ageModel);
+  for (const row of published) {
+    const d = shifted.dist(30, row[0]);
+    d.thr.forEach((value, i) => assert.ok(Math.abs(value - row[i + 1]) < 3.5, `${row[0]} kg shifted level ${i}: ${value} vs ${row[i + 1]}`));
+  }
   const d = engine.dist(30, 70);
-  assert.ok(d.cdf(-13) < 0.1 && d.cdf(52) > 0.7, 'percentiles rise with the lift, negative values included');
+  assert.ok(d.cdf(57) < 0.1 && d.cdf(122) > 0.7, 'percentiles use total load after assistance is accounted for');
   assert.ok(d.cdf(-1000) === 0 && d.cdf(1000) > 0.999);
   // a younger lifter needs less for the same percentile (age only scales strength)
-  assert.ok(engine.dist(15, 70).cdf(27) > engine.dist(30, 70).cdf(27));
+  assert.ok(engine.dist(15, 70).cdf(97) > engine.dist(30, 70).cdf(97));
 });
 
 test('pages that are not standards tables are refused', () => {

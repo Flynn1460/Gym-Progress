@@ -1,15 +1,12 @@
 'use strict';
-// ---------- full gym calendar ----------
 const COL={Push:'#58a67d',Pull:'#66cdb1',Mixed:'#92d3af',Legs:'#cde58a'};
 const fSes=dateFormat({weekday:'short',day:'numeric',month:'short',year:'numeric'});
 let calScroll=0;
 const sameType=d=>{const t=dayType[d]||'Workout';return days.filter(x=>(dayType[x]||'Workout')===t)};
-// one card per exercise, built like a folded exercise in the session window: name on the left, weight over reps for each set on the right
 function sessionHtml(d){
  const names=[...new Set((indexed().byDate.get(d)||[]).map(r=>r.e))];
  return names.map(n=>`<section class="xc compact sd-ex"><div class="xh"><span class="xname static" title="Double-click to rename">${esc(n)}</span><div class="compact-summary">${setsOn(n,d).map((x,i)=>`<span class="cset" aria-label="Set ${i+1}: ${x.w==null?'no weight':x.w===0?'bodyweight':x.w+' kg'}, ${x.r>0?x.r+' reps':'not done'}"><b>${fwx(n,x.w)}</b><i>${x.r>0?x.r:'\u2013'}</i></span>`).join('')}</div></div></section>`).join('');
 }
-// dir: -1 came from the previous session of this type, 1 from the next one, 0 opened from the calendar
 function dayInfo(d,dir=0){
  const cv=$('#cv'),sd=$('#sd');if(!cv||!sd||!dset.has(d))return;
  if(!cv.hidden)calScroll=dlg.scrollTop;
@@ -21,13 +18,11 @@ function dayInfo(d,dir=0){
  if(dir)anim($('#sdb'),[{opacity:0,transform:`translateX(${dir*22}px)`},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.9,.3,1)'});
  (dir&&sd.querySelector(`[data-nav="${dir}"]:not(:disabled)`)||sd).focus({preventScroll:true});
 }
-// step to the previous (-1) or next (1) session of the same type
 function stepDay(dir){
  const sd=$('#sd');if(!sd||sd.hidden)return;
  const d=+sd.dataset.day,same=sameType(d),n=same[same.indexOf(d)+dir];
  if(n!=null)dayInfo(n,dir);
 }
-// back from a day to the month list (true), or false when the calendar itself is showing
 function calBack(){
  const cv=$('#cv'),sd=$('#sd');if(!cv||!sd||sd.hidden)return false;
  const d=+sd.dataset.day;sd.hidden=true;cv.hidden=false;dlg.classList.remove('sdv');dlg.scrollTop=calScroll;
@@ -50,7 +45,6 @@ dlg.addEventListener('keydown',e=>{
  const sd=$('#sd');if(!sd||sd.hidden||e.target.closest('input,textarea,select'))return;
  e.preventDefault();stepDay(e.key==='ArrowLeft'?-1:1);
 });
-// Escape goes back to the calendar first, the same as the back arrow
 dlg.addEventListener('cancel',e=>{if(calBack())e.preventDefault()});
 dlg.addEventListener('close',()=>dlg.classList.remove('sdv'));
 function openCal(){
@@ -67,7 +61,6 @@ function openCal(){
  dlg.showModal();dlg.scrollTop=0;
 }
 $('#grid').addEventListener('click',e=>{if(e.target.closest('.tile.cal'))openCal()});
-// ---------- rename an exercise in the session ----------
 function renameEx(btn,ei){
  const i=document.createElement('input');i.className='ren';i.value=SES.ex[ei].name;i.setAttribute('list','exn');i.setAttribute('aria-label','Exercise name');
  btn.replaceWith(i);i.insertAdjacentHTML('afterend',`<datalist id="exn">${Object.keys(exCount).sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`);i.focus();i.select();
@@ -79,7 +72,6 @@ function renameEx(btn,ei){
   paintSes();const card=$$('#sesRoot .xc')[ei],ic=card?.querySelector('.ic');if(ok){iconSwap(ic,'✓');setTimeout(()=>iconSwap(ic,'✎'),1200)}else if(ok===false)shake(card)};
  i.onblur=()=>end(true);i.onkeydown=e=>{if(e.key==='Enter')i.blur();if(e.key==='Escape')end(false)};
 }
-// ---------- body measurements (monthly history from April 2024; 2026 values are made up) ----------
 const WT=[47.6,50.4,50.5,50.8,52.5,55,54.4,54.8,55.4,54,54,54,55.3,56.75,58.85,60.25,61,62.5,63,63,64,65.25,66.75,68,69.25,70,71.25,72,72.1,72,70.4,68.75,67];
 const HT=[61.5,61.5,62.5,62.5,63,63.5,63.5,64,64,64.25,63.6,65,65.1,65.25,65.25,65.5,65.75,65.85,66.25,66.25,66.3,66.45,66.6,66.7,66.85,66.95,67.1,67.2,67.3,67.35,67.4,67.45,67.5];
 const meas=()=>{const m=new Map(WT.map((w,i)=>{const id=I(new Date(Date.UTC(2024,3+i,1)));return[id,{id,w,h:HT[i]}]}));B.forEach(x=>m.set(x.id,x));return[...m.values()].sort((a,b)=>a.id.localeCompare(b.id))};
@@ -130,9 +122,6 @@ $('#strength').onclick=e=>{
  syncStrength();paintHead();draw();
 };
 
-// ---------- rename an exercise everywhere in the workbook ----------
-// Press and hold an exercise name in Progress (or double-click it, or double-click a name in a past session in the calendar). A single click does what it always did.
-// Renaming to a name that already exists merges the two. A backup is saved first and Undo appears afterwards (it restores that backup).
 let xrTap={k:'',t:0};
 function onDouble(root,sel,nameOf,fn){
  root.addEventListener('click',e=>{
@@ -162,7 +151,6 @@ function xrOpen(o){
   <div class="fl"><button class="btn alt" value="no" formnovalidate>Cancel</button><span class="g"></span><button class="btn good" id="xrok" value="ok">Rename</button></div></form>`;
  document.body.append(d);
  const inp=d.querySelector('#xrin'),msg=d.querySelector('#xrmsg'),ok=d.querySelector('#xrok');
- // what the new name will be saved as: an existing spelling is reused, bodyweight names lose a leading "Weighted"
  const target=()=>{const nm=canonName(inp.value);if(!nm)return'';return key(nm)===key(o.name)?nm:knownNames().get(key(nm))||nm};
  const check=()=>{const t=target();ok.disabled=!t||t===o.name;
   msg.style.color='var(--mute)';
@@ -178,8 +166,8 @@ function xrOpen(o){
    const res=await API('/api/rename',{from:o.name,to,min:o.min!=null?isoOf(o.min):undefined,max:o.max!=null?isoOf(o.max):undefined});
    await load();
    // a note about the machine follows a full rename (not a rename of only part of the history)
-   let movedNote='';if(o.min==null&&o.max==null&&!noteFor(to)){movedNote=noteFor(o.name);if(movedNote){noteSave(to,movedNote);noteSave(o.name,'')}}
-   const movedLink=o.min==null&&o.max==null&&!!window.PCT?.move(o.name,to);
+   let movedNote='',movedLink=false;if(o.min==null&&o.max==null&&!noteFor(to)){movedNote=noteFor(o.name);if(movedNote){noteSave(to,movedNote);noteSave(o.name,'')}}
+   if(o.min==null&&o.max==null)movedLink=!!window.PCT?.move(o.name,to);
    if(movedLink)$$('#list button[data-e]').forEach(b=>window.PCT.paintBadge(b));
    const reselect=name=>{if(name&&rows.some(r=>r.e===name))pick(name)};
    reselect(o.part==='old'?sel:sel===o.name?to:sel);
@@ -191,8 +179,6 @@ function xrOpen(o){
  }
  d.showModal();inp.focus();inp.select();
 }
-// ---------- "same exercise?" warning in Progress ----------
-// More than 3 months between two sessions of an exercise (92 days, the same as the 3 Months graph button) may mean two different exercises share a name.
 const GAP_DAYS=92,SAME_KEY='liftlog.sameex.v1';
 const sameSeen=()=>{try{return JSON.parse(localStorage.getItem(SAME_KEY))||{}}catch(e){return{}}};
 function paintGap(e){

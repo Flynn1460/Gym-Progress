@@ -100,6 +100,24 @@ async function handle(method, pathname, context) {
     return { details: 'session draft read' };
   }
 
+  if (method === 'GET' && pathname === '/api/standards') {
+    let source;
+    try {
+      source = validateSource(new URL(context.request.url, 'http://localhost').searchParams.get('url'));
+    } catch (error) {
+      context.reply(400, { error: error.message });
+      return { details: 'standards link rejected' };
+    }
+    try {
+      context.reply(200, Buffer.from(await getPage(source, 0), 'utf8'), 'text/html; charset=utf-8');
+      return { details: 'strength level standards' };
+    } catch (error) {
+      const unreachable = ['ENOTFOUND', 'ECONNREFUSED', 'ECONNRESET', 'EAI_AGAIN', 'ETIMEDOUT'].includes(error.code);
+      context.reply(502, { error: unreachable ? 'The app server could not reach strengthlevel.com.' : error.message || 'Could not retrieve the standards page.' });
+      return { details: 'standards page unavailable' };
+    }
+  }
+
   const payload = await context.readJsonBody(context.request);
   if (method === 'POST' && pathname === '/api/append') {
     context.reply(200, await context.writeWorkout(() => context.append(payload.rows)));
