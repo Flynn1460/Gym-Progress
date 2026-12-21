@@ -227,6 +227,7 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 @media(max-width:480px){#home>.wkc{grid-template-columns:98px minmax(0,1fr);column-gap:10px}.wkc .wkh{gap:12px}.wkc .wkh b{font-size:15px}.wkc-l{gap:8px}}
 .wdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 #whome{position:relative;min-height:150px;overflow:hidden}#whome svg{position:absolute;inset:0;display:block}
+@media(max-width:800px){#home>.wkc{display:flex;flex-direction:column;gap:12px}.wkc .wkh{display:grid;grid-template-columns:1fr 1fr;gap:10px}#whome{flex:none;width:100%;height:180px}}
 .wt{display:grid;gap:10px}.wt h3{font-size:18px;color:var(--ink)}
 .wt-s{max-height:min(calc(58 * var(--dvh)),520px);overflow:auto;border-radius:14px;border:1px solid #ffffff14;scrollbar-width:thin}
 .wt table{width:100%;border-collapse:separate;border-spacing:0}
@@ -238,7 +239,7 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 #wnext{justify-self:start}
 @media(max-width:480px){.wt tbody th,.wt td,.wt thead th{padding:6px 3px}.wt tbody th b{font-size:13px}.wc{gap:2px}.wc i{font-size:11px;margin-right:2px}.wc .fi{width:34px;padding:8px 2px}}
 </style>`);
-document.body.insertAdjacentHTML('beforeend','<main id="home" class="view"></main><main id="todo" class="view"></main><main id="notes" class="view"></main><main id="work" class="view"><aside id="wlist"></aside><section class="stage"><div class="head"><div><h2>Work tracker</h2><p id="wmeta"></p></div><div id="wstats"></div></div><div class="ctrls"><div class="range" id="wrange" aria-label="Work time range"><button type="button" data-range="1m">1 Month</button><button type="button" data-range="3m">3 Months</button><button type="button" data-range="all" class="on">All Time</button></div><div class="range" id="wview" aria-label="Graph type"><button type="button" data-view="day" class="on" aria-pressed="true">Daily</button><button type="button" data-view="total" aria-pressed="false">Running total</button></div></div><div id="wchart"></div></section></main><dialog id="dlg"></dialog>');
+document.body.insertAdjacentHTML('beforeend','<main id="home" class="view"></main><main id="todo" class="view"></main><main id="notes" class="view"></main><main id="work" class="view"><aside id="wlist"></aside><section class="stage"><div class="head"><div><h2>Work tracker</h2><p id="wmeta"></p></div><div id="wstats"></div></div><div class="ctrls"><div class="range" id="wrange" aria-label="Work time range"><button type="button" data-range="1m">1 Month</button><button type="button" data-range="3m">3 Months</button><button type="button" data-range="1y" class="on">1 Year</button><button type="button" data-range="all">All Time</button></div><div class="range" id="wview" aria-label="Graph type"><button type="button" data-view="day" class="on" aria-pressed="true">Daily</button><button type="button" data-view="total" aria-pressed="false">Running total</button></div></div><div id="wchart"></div></section></main><dialog id="dlg"></dialog>');
 const APP_VERSION='V2.6',VER_KEY='liftlog.version.v1',escV=v=>v.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),brandOf=v=>`<img src="/logo.svg" alt=""><span class="ver">${escV(v)}</span>`;
 let BRAND_HTML=brandOf(APP_VERSION);
 try{const v=localStorage.getItem(VER_KEY);if(v)BRAND_HTML=brandOf(v)}catch(e){}

@@ -266,7 +266,104 @@ function move(from, to) {
   s.links[b] = s.links[a]; delete s.links[a]; writeStore(); flush(); return true;
 }
 
-window.PCT = { C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge };
+// Percentile window (4th workout tab): the bench-press-percentile calculator in the app's style.
+const BENCH = [[49.9,27.2,40.8,58.1,78,100.2],[54.4,31.8,46.3,64.4,85.7,108.9],[59,36.3,51.7,70.8,93,117],[63.5,40.4,56.7,77.1,100.2,125.2],[68,44.9,62.1,83,107,132.4],[73,49,66.7,88.9,113.4,139.7],[77.1,53.1,71.7,94.3,119.7,146.5],[81.6,56.7,76.2,99.8,126.1,153.3]];
+const CALC_LS = 'liftlog.pctcalc.v1:';
+let CW = null;
+const engineOf = c => B.Engine(c, B.AgeModelFromFactors(c.ageFactors.minAge, c.ageFactors.step, c.ageFactors.values));
+function savedCache(slug) {
+  try { const c = JSON.parse(localStorage.getItem(CALC_LS + slug)); if (isValidCache(c, slug)) return c; } catch (e) {}
+  const rec = Object.values(getStore().links).find(r => r.slug === slug && isValidCache(r.cache, slug));
+  if (rec) return rec.cache;
+  if (slug !== 'bench-press') return null;
+  const data = { meta: { exercise: 'Bench Press', metric: 'Bench Press one-rep max' }, byBodyweight: BENCH };
+  return makeCache(slug, data, B.Engine(data, AGE_MODEL));
+}
+function calcShow() {
+  const root = $('#calc');
+  if (!CW) {
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mo = clamp(Math.floor(ageAt(today) * 12), 156, 216), bw = clamp(meas().at(-1).w, 47, 80);
+    const field = (label, id, attrs) => `<label>${label}<input class="fi" id="pw-${id}" ${attrs}></label>`;
+    const card = (cls, title, body) => `<section class="pane ${cls}"><h3>${title}</h3>${body}</section>`;
+    root.innerHTML = card('pw5', 'Your lift', `<div class="pw-form"><label class="all">Strength Level exercise (name or link)<input class="fi" id="pw-slug" value="bench-press" autocapitalize="off" spellcheck="false"></label>
+      <button class="btn" id="pw-go">Calculate</button><button class="btn alt" id="pw-re">Refresh online</button><p class="sub all" id="pw-msg" role="status"></p>
+      ${field('Age: years', 'y', `type="number" min="13" max="18" value="${Math.floor(mo / 12)}"`)}${field('Age: months', 'm', `type="number" min="0" max="11" value="${mo % 12}"`)}
+      ${field('Bodyweight (kg)', 'bw', `type="number" min="47" max="80" step="0.1" value="${bw.toFixed(1)}"`)}${field('<span id="pw-ll">Lift (kg)</span>', 'w', 'type="number" min="0.5" step="0.5" value="60"')}
+      ${field('Repetitions', 'r', 'type="number" min="1" max="30" value="1"')}<label>1RM formula<select class="fi" id="pw-f"><option value="wathan">Wathan</option><option value="epley">Epley</option><option value="brzycki">Brzycki</option></select></label></div>`)
+      + card('pw7', 'Result', '<div id="pw-res"></div>')
+      + card('pw12', 'Strength distribution', '<div id="pw-chart"></div><p class="sub" id="pw-read">Hover or tap the chart to read off percentiles.</p>')
+      + card('pw6', 'Strength standards', '<div id="pw-std"></div>')
+      + card('pw6', 'Reliability and limits', '<div id="pw-rel" class="sub"></div>');
+    CW = {};
+    root.oninput = root.onchange = e => { if (e.target.id !== 'pw-slug') calcPaint(); };
+    $('#pw-go').onclick = () => calcLoad(false); $('#pw-re').onclick = () => calcLoad(true);
+    $('#pw-slug').onkeydown = e => { if (e.key === 'Enter') calcLoad(false); };
+    new ResizeObserver(() => calcChart()).observe($('#pw-chart'));
+    calcLoad(false);
+  } else calcPaint();
+}
+async function calcLoad(force) {
+  const msg = $('#pw-msg'), raw = $('#pw-slug').value.trim().toLowerCase();
+  const btns = [$('#pw-go'), $('#pw-re')];
+  try {
+    const url = normalize(raw.includes('/') ? raw : `https://strengthlevel.com/strength-standards/${raw.replace(/\s+/g, '-')}/kg`), slug = url.split('/').at(-2);
+    let c = force ? null : savedCache(slug);
+    btns.forEach(b => b.disabled = true);
+    if (!c) {
+      msg.textContent = 'Fetching Strength Level standards\u2026';
+      c = (await fetchStandards(url)).cache;
+      try { localStorage.setItem(CALC_LS + slug, JSON.stringify(c)); } catch (e) {}
+    }
+    CW = { c, url, eng: engineOf(c) };
+    msg.textContent = `Showing ${c.meta.exercise}.`;
+    $('#pw-ll').textContent = c.meta.bodyweightRelative ? 'Total load, bodyweight + added (kg)' : `${c.meta.exercise} (kg)`;
+    calcPaint();
+  } catch (e) { msg.textContent = e.message; }
+  btns.forEach(b => b.disabled = false);
+}
+function calcPaint() {
+  if (!CW?.eng) return;
+  const v = id => +$('#pw-' + id).value, y = v('y'), mo = v('m'), age = y + mo / 12, bw = v('bw'), w = v('w'), r = Math.round(v('r')), f = $('#pw-f').value;
+  if (!(age >= 13 && age <= 18 && mo >= 0 && mo <= 11 && bw >= 47 && bw <= 80 && w > 0 && r >= 1 && r <= 30)) { CW.d = null; $('#pw-res').innerHTML = '<p class="note warn">Enter age 13 to 18 (months 0 to 11), bodyweight 47 to 80 kg, a positive lift and 1 to 30 reps.</p>'; return; }
+  const d = CW.eng.dist(age, bw), x = r === 1 ? w : f === 'wathan' ? e1rm(w, r) : CW.eng.e1rm(w, r, f), p = d.cdf(x) * 100, ci = catIdx(d.thr, x), kg = n => n.toFixed(1) + ' kg';
+  Object.assign(CW, { d, x, p });
+  const lv = [5, 20, 50, 80, 95], stops = [0, ...lv, 100];
+  const next = B.CATS.map((n, i) => i < ci ? '' : `<div class="pw-row"><span style="color:${BAND[i + 1]}">${n} (${lv[i]}th)</span><span>${kg(d.thr[i])} <small>+${(d.thr[i] - x).toFixed(1)}</small></span></div>`).join('');
+  const warn = [r > 10 && '1RM formulas are unreliable above about 10 reps.', (p < 5 || p > 95) && 'Beyond the 5th to 95th anchors, so the percentile is extrapolated.'].filter(Boolean);
+  $('#pw-res').innerHTML = `<div class="big" style="--c:${C.pct}">${pctText(p)}<small>percentile</small></div><span class="pw-cat" style="background:${BAND[ci]}">${NAMES[ci]}</span>
+    <p class="sub">Estimated 1RM ${kg(x)} at ${y} y ${mo} m and ${kg(bw)}</p><div class="pw-track" style="background:linear-gradient(90deg,${BAND.map((c, i) => `${c} ${stops[i]}% ${stops[i + 1]}%`).join()})"><i style="left:${Math.min(99, p)}%"></i></div>
+    ${next || '<p class="sub">Elite reached.</p>'}${warn.map(t => `<p class="note warn">${t}</p>`).join('')}`;
+  $('#pw-std').innerHTML = `<table class="pw-t"><tr><th>Percentile</th><th>Category</th><th>Required 1RM</th></tr>${B.CATS.map((n, i) => `<tr><td>${lv[i]}%</td><td style="color:${BAND[i + 1]}">${n}</td><td>${kg(d.thr[i])}</td></tr>`).join('')}</table>`;
+  $('#pw-rel').innerHTML = `<p>Male lifters, reconstructed from <a href="${CW.url}" target="_blank" rel="noopener noreferrer">Strength Level\u2019s published standards</a>. An unofficial estimate, not checked against their live calculator. Results outside the 5th to 95th percentiles are extrapolations.</p>
+    <details><summary>Published data used (kg)</summary><table class="pw-t"><tr><th>BW</th>${B.CATS.map(n => `<th>${n.slice(0, 3)}</th>`).join('')}</tr>${CW.c.byBodyweight.map(row => `<tr>${row.map(n => `<td>${n}</td>`).join('')}</tr>`).join('')}</table></details>`;
+  calcChart();
+}
+function calcChart() {
+  const box = $('#pw-chart'), d = CW?.d, W = box?.clientWidth;
+  if (!d || !W) return;
+  const H = 300, m = { l: 38, r: 10, t: 10, b: 26 }, xs = PG.map(d.quantile), x0 = Math.min(xs[0], CW.x) * 0.95, x1 = Math.max(xs.at(-1), CW.x) * 1.03;
+  const sx = x => m.l + (x - x0) / (x1 - x0) * (W - m.l - m.r), sy = p => H - m.b - p / 100 * (H - m.t - m.b), edges = [x0, ...d.thr, x1], step = nice((x1 - x0) / (W < 500 ? 4 : 8));
+  let s = BAND.map((c, i) => `<rect x="${sx(edges[i])}" y="${m.t}" width="${Math.max(0, sx(edges[i + 1]) - sx(edges[i]))}" height="${H - m.t - m.b}" fill="${c}" opacity=".13"/>`).join('');
+  for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) s += `<text class="ax" x="${sx(v)}" y="${H - 8}" text-anchor="middle">${+v.toFixed(1)}</text>`;
+  for (let p = 0; p <= 100; p += 20) s += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${sy(p)}" y2="${sy(p)}"/><text class="ax" x="${m.l - 6}" y="${sy(p) + 4}" text-anchor="end">${p}%</text>`;
+  s += `<path d="M${xs.map((x, i) => `${sx(x)},${sy(PG[i] * 100)}`).join('L')}" fill="none" stroke="${C.pct}" stroke-width="3"/>`;
+  s += d.thr.map((t, i) => `<circle cx="${sx(t)}" cy="${sy(B.P[i] * 100)}" r="5" fill="${BAND[i + 1]}"/>`).join('');
+  s += `<line x1="${sx(CW.x)}" x2="${sx(CW.x)}" y1="${m.t}" y2="${H - m.b}" stroke="#fff" stroke-dasharray="5 4"/><circle cx="${sx(CW.x)}" cy="${sy(CW.p)}" r="7" fill="#fff" stroke="${C.pct}" stroke-width="3"/>`;
+  box.innerHTML = `<svg width="${W}" height="${H}">${s}</svg>`;
+  box.onpointermove = box.onpointerdown = e => { const x = x0 + (e.clientX - box.getBoundingClientRect().left - m.l) / (W - m.l - m.r) * (x1 - x0); if (x >= x0 && x <= x1) $('#pw-read').textContent = `${x.toFixed(1)} kg is the ${pctText(d.cdf(x) * 100)} percentile`; };
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+#calc.on{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;max-width:1240px;margin:0 auto;padding:8px 28px 48px;align-items:start}
+.pw5{grid-column:span 5;align-self:stretch}.pw7{grid-column:span 7;align-self:stretch}.pw6{grid-column:span 6}.pw12{grid-column:span 12}
+.pw-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pw-form .all{grid-column:1/-1}.pw-form label{display:grid;gap:4px;min-width:0;align-content:end;font-size:12px;color:var(--mute)}.pw-form .fi{width:100%}
+.pw-cat{display:inline-block;padding:4px 14px;border-radius:99px;color:#0c1812;font-weight:700}
+.pw-track{position:relative;height:10px;border-radius:9px;margin:16px 0}.pw-track i{position:absolute;top:-5px;width:4px;height:20px;border-radius:3px;background:#fff}
+.pw-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #ffffff14}.pw-row small{color:var(--mute)}
+.pw-t{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.pw-t th,.pw-t td{padding:7px 3px;border-bottom:1px solid #ffffff14}#pw-rel a{color:var(--sky)}
+@media(max-width:860px){#calc.on{padding:4px 14px 24px}#calc>.pane{grid-column:1/-1}}
+</style>`);
+
+window.PCT = { calc: calcShow, C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge };
 $$('#list button[data-e]').forEach(paintBadge);
 if (cur) { syncStrength(); paintHead(); draw(); }
 })();

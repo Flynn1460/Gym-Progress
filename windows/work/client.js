@@ -4,7 +4,7 @@ const wMin=v=>Math.round(v*WU),wStore=m=>+(m/WU).toFixed(4);
 const wDHM=m=>{m=Math.max(0,Math.round(m));return`${Math.floor(m/1440)}d ${pad2(Math.floor(m%1440/60))}h ${pad2(m%60)}m`};
 const wHM=m=>{m=Math.max(0,Math.round(m));return`${pad2(Math.floor(m/60))}h ${pad2(m%60)}m`};
 const wTop=hi=>{const raw=Math.max(hi,1e-9)/4,p=10**Math.floor(Math.log10(raw));return 4*[1,2,2.5,3,5,10].find(k=>k*p>=raw)*p};
-let wSel='both',wView='day',wRange='all';
+let wSel='both',wView='day',wRange='1y';
 const wnf=new Intl.NumberFormat('en-GB',{maximumFractionDigits:2}),wnf1=new Intl.NumberFormat('en-GB',{maximumFractionDigits:1}),wf=v=>wnf.format(v),wa=v=>wnf1.format(v),fTick=dateFormat({day:'numeric',month:'short'});
 const wRows=()=>W.filter(e=>!e.x).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 function wData(range=wRange){
@@ -20,14 +20,14 @@ function wData(range=wRange){
 }
 function paintWork(anim){
  const list=$('#wlist');if(!list)return;
- const V=wData(),A=wData('all');
+ const V=wData();
  list.innerHTML=`<button class="wlog" data-wact="log"><span>＋ Log entry</span></button>`
-  +[['both','Both'],['w',WK.w.name],['t',WK.t.name]].map(([k,n])=>`<button data-sel="${k}"${wSel===k?' class="on"':''}><span>${n}</span>${k==='both'?'':`<b>${A?wf(A.S[k].total):0}</b>`}</button>`).join('');
+  +[['both','Both'],['w',WK.w.name],['t',WK.t.name]].map(([k,n])=>`<button data-sel="${k}"${wSel===k?' class="on"':''}><span>${n}</span>${k==='both'?'':`<b>${V?wDHM(wMin(V.S[k].total)):0}</b>`}</button>`).join('');
  $$('#wrange button').forEach(b=>b.classList.toggle('on',b.dataset.range===wRange));
  $$('#wview button').forEach(b=>{const on=b.dataset.view===wView;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
  if(!V){$('#wstats').innerHTML='';$('#wmeta').textContent='Log your first entry to start the graph.'}
  else{
-  $('#wstats').innerHTML=V.keys.map(k=>{const s=V.S[k];return`<div><b style="color:${WK[k].col}">${wf(s.total)}</b><span>${WK[k].name} · ${wa(s.avg)} a day</span></div>`}).join('');
+  $('#wstats').innerHTML=V.keys.map(k=>{const s=V.S[k];return`<div><b style="color:${WK[k].col}">${wDHM(wMin(s.total))}</b><span>${WK[k].name} · ${wHM(wMin(s.avg))} a day</span></div>`}).join('');
   $('#wmeta').textContent=`${V.rows.length} entr${V.rows.length===1?'y':'ies'}, ${dstr(Math.max(V.from,V.first))} to ${dstr(V.latest)}. Averages are per calendar day from the first entry, so days with nothing logged count as zero.`;
  }
  drawWork(anim);
@@ -49,7 +49,7 @@ function drawWork(anim){
  let g='';
  for(let i=0;i<=4;i++){
   const y=ch-m.b-i/4*(ch-m.t-m.b);g+=`<line x1="${m.l}" x2="${cw-m.r}" y1="${y}" y2="${y}" class="gl"/>`;
-  g+=`<text x="${m.l-8}" y="${y+4}" class="ax" text-anchor="end">${tk(sc[ks[0]].top*i/4)}</text>`;
+  g+=`<text x="${m.l-8}" y="${y+4}" class="ax" text-anchor="end">${tk(sc[ks[0]].top*i/4)}h</text>`;
  }
  const NT=cw<460?3:5,span=x1-x0,fx=span>100?fAxis:fTick;
  for(let i=0;i<=NT;i++){const t=x0+span*i/NT;g+=`<text x="${X(t)}" y="${ch-10}" class="ax" text-anchor="${i?i==NT?'end':'middle':'start'}">${fx(Math.round(t)*864e5)}</text>`}
@@ -61,7 +61,7 @@ function drawWork(anim){
   body+=`<path d="${L}" pathLength="1" class="ln${anim?' an':''}" style="stroke:${col}"/>`;
   if(pts.length<=45)body+=pts.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v,tp).toFixed(1)}" r="2.6" class="dt${anim?' an':''}" style="fill:${col}"/>`).join('');
   const s=V.S[k],ya=Y(s.avg,tp);
-  if(!tot&&s.avg>0&&s.avg<=tp)body+=`<path d="M${m.l} ${ya}H${cw-m.r}" class="wavg" style="stroke:${col}"/>${both?'':`<text x="${cw-m.r-4}" y="${ya-5}" text-anchor="end" class="ax" style="fill:${col}">avg ${wa(s.avg)}</text>`}`;
+  if(!tot&&s.avg>0&&s.avg<=tp)body+=`<path d="M${m.l} ${ya}H${cw-m.r}" class="wavg" style="stroke:${col}"/>${both?'':`<text x="${cw-m.r-4}" y="${ya-5}" text-anchor="end" class="ax" style="fill:${col}">avg ${wHM(wMin(s.avg))}</text>`}`;
  });
  box.innerHTML=`<svg width="${cw}" height="${ch}"><defs>${defs}</defs>${g}${body}${ks.map((k,j)=>`<circle class="hv" id="whv${j}" r="6" style="stroke:${WK[k].col}"/>`).join('')}</svg><div class="tip"></div>`;
  const tip=box.querySelector('.tip'),hvs=ks.map((k,j)=>box.querySelector('#whv'+j)),times=[...new Set(ks.flatMap(k=>sc[k].pts.map(p=>p.t)))].sort((a,b)=>a-b);
@@ -74,7 +74,7 @@ function drawWork(anim){
    const {pts,top:tp}=sc[k],p=tot?pts.filter(q=>q.t<=bt).at(-1):pts.find(q=>q.t===bt),h=hvs[j];
    if(!p){h.style.opacity=0;return}
    const y=Y(p.v,tp);h.setAttribute('cx',X(p.t));h.setAttribute('cy',y);h.style.opacity=1;ay=ay==null?y:Math.min(ay,y);
-   html+=`<br><span style="color:${WK[k].col}">●</span> ${WK[k].name}: <b>${wf(p.v)}</b>${tot?' in total':''}`;
+   html+=`<br><span style="color:${WK[k].col}">●</span> ${WK[k].name}: <b>${wHM(wMin(p.v))}</b>${tot?' in total':''}`;
   });
   tip.innerHTML=html;tip.style.opacity=1;tip.style.left=Math.min(Math.max(X(bt),64),cw-64)+'px';tip.style.top=(ay==null?ch/2:ay)+'px';
  };
@@ -147,5 +147,5 @@ function drawWorkHome(){
 }
 function workCard(){
  const V=wData('1y'),stat=k=>{const s=V.S[k];return`<div><span class="sub"><i class="wdot" style="background:${WK[k].col}"></i>${WK[k].name}</span><b style="color:${WK[k].col}">${wDHM(wMin(s.total))}</b><span class="sub">${wHM(wMin(s.avg))} a day</span></div>`};
- return`<section class="pane wkc" data-card="work"><div class="wkc-l"><h2><button data-go="work">Work</button></h2>${V?`<div class="wkh">${stat('w')}${stat('t')}</div><p class="sub">${V.from>V.first?'Last 12 months':'All time, since '+dstr(V.first)}. Last entry ${dstr(V.latest)}.</p>`:'<p class="sub">No entries yet. Open it to log the first one.</p>'}</div>${V?'<div id="whome"></div>':''}</section>`;
+ return`<section class="pane wkc" data-card="work"><div class="wkc-l"><h2><button data-go="work">Work</button></h2>${V?`<div class="wkh">${stat('w')}${stat('t')}</div>`:'<p class="sub">No entries yet. Open it to log the first one.</p>'}</div>${V?'<div id="whome"></div>':''}</section>`;
 }

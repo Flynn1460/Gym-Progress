@@ -56,6 +56,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-of
 .h{align-self:start;aspect-ratio:1;border-radius:3px;background:#ffffff0d;animation:pop .5s backwards;animation-delay:calc(var(--w)*18ms + .5s)}
 .l1{background:#58e0b044}.l2{background:#58e0b080}.l3{background:#58e0b0c4}.l4{background:#58e0b0}
 .split{display:flex;height:16px;gap:3px}.split i{flex:0 1 0%;border-radius:99px;transition:flex-basis 1.6s cubic-bezier(.2,.8,.2,1)}
+.wk.grp{height:170px}.wk.grp span{flex:1;width:100%;display:flex;align-items:flex-end}.wk.grp i{display:flex;justify-content:center;padding-top:4px;min-height:28px}.wk.grp i b{font-style:normal;font-size:14px;color:#0c1812}
 .lg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute)}
 .lg span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.lg b{color:var(--ink);font-weight:600;margin-left:4px}
 .wk{display:flex;gap:10px;height:112px}.wk div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
@@ -290,7 +291,7 @@ body.lock{overflow:hidden}
 </style></head><body>
 <button class="back" id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
 <button class="lx-undo" id="lxUndo" type="button" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
-<header><div class="brand"><img src="/logo.svg" alt=""></div><nav id="nav"><i class="pill"></i><button data-v="dash" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Dashboard</span></button><button data-v="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg><span>Progress</span></button><button data-v="ses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg><span>Session</span></button></nav></header>
+<header><div class="brand"><img src="/logo.svg" alt=""></div><nav id="nav"><i class="pill"></i><button data-v="dash" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Dashboard</span></button><button data-v="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg><span>Progress</span></button><button data-v="ses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg><span>Session</span></button><button data-v="calc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 18c6 0 5-13 8-13s2 13 8 13"/></svg><span>Percentile</span></button></nav></header>
 <main id="dash" class="view on"><div id="grid"></div></main>
 <main id="prog" class="view"><aside id="list"></aside><section class="stage">
 <div class="head"><div><h2 id="exname">Progress</h2><p id="meta">Choose an exercise from the list.</p></div><div id="stats"></div></div>
@@ -300,6 +301,7 @@ body.lock{overflow:hidden}
 <div class="predict"><label>Target <input id="goal" type="number" step="any" min="0" placeholder="100"><span id="unit">kg</span></label><button id="go">Predict date</button><p id="out"></p></div>
 </section></main>
 <main id="ses" class="view"><div id="sesRoot"></div></main>
+<main id="calc" class="view"></main>
 <div id="shBack"></div><div id="sheet" role="dialog" aria-modal="true" aria-label="Edit"></div>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -326,8 +328,8 @@ function renderDash(){
  const ring=p=>`<div class="ringw"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rf" data-p="${p}"/></svg><div class="big"><span><span data-n="${p*100}" data-d="0">0</span><small style="margin:0">%</small></span></div></div>`;
  let c=0;const t0=days[0],tN=days.at(-1),sp=days.map(d=>`${((d-t0)/(tN-t0)*400).toFixed(1)} ${(100-(c+=byDay[d])/kg*94).toFixed(1)}`).map((p,k)=>(k?'L':'M')+p).join('');
  const fav=Object.entries(exSets).sort((a,b)=>b[1]-a[1])[0],hv=rows.reduce((a,r)=>r.w>=a.w?r:a,rows[0]);
- const bm=Object.entries(mv).sort((a,b)=>b[1]-a[1])[0],DN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],mx=Math.max(...dow),bi=dow.indexOf(mx);
- const pa=attend(t0),p3=attend(Math.max(t0,today-90));
+ const bm=Object.entries(mv).sort((a,b)=>b[1]-a[1])[0],f3=Math.max(t0,today-90);
+ const pa=attend(t0),p3=attend(f3);
  const mon=today-((new Date(today*864e5).getUTCDay()+6)%7),st=mon-364,sv=Object.values(setsDay).sort((a,b)=>a-b),q=[.25,.5,.75].map(p=>sv[Math.floor(p*(sv.length-1))]);
  let cells='';for(let d=st;d<=mon+6;d++){const s=setsDay[d]||0,l=!s?0:s<=q[0]?1:s<=q[1]?2:s<=q[2]?3:4;cells+=`<i class="h l${l}" style="--w:${Math.floor((d-st)/7)};${d>today?'visibility:hidden':''}" title="${dstr(d)}${s?` · ${s} sets`:''}"></i>`}
  const ty={Push:'#58a67d',Pull:'#66cdb1',Mixed:'#92d3af',Legs:'#cde58a'},tc={};days.forEach(d=>tc[dayType[d]]=(tc[dayType[d]]||0)+1);
@@ -343,11 +345,11 @@ function renderDash(){
   T('','var(--amber)','Best month',`<div class="big t">${fMonth(Date.parse(bm[0]+'-01T00:00:00Z'))}</div>`,`${fmt(bm[1])} kg lifted`),
   T('s8 full cal','var(--mint)','Last 12 months',`<div class="heatw"><div class="heat">${cells}</div></div>`,'Brighter squares mean more sets. <button class="lk">Open full calendar</button>'),
   T('s4 full','#fff','Training split',`<div class="split">${types.map(t=>`<i data-p="${tc[t]/days.length*100}" style="background:${ty[t]}"></i>`).join('')}</div><ul class="lg">${types.map(t=>`<li><span style="background:${ty[t]}"></span>${t}<b>${tc[t]}</b></li>`).join('')}</ul>`),
-  T('s12 full','var(--coral)','Gym days by weekday',`<div class="wk">${dow.map((n,k)=>`<div><i data-h="${n/mx}"></i>${'MTWTFSS'[k]}</div>`).join('')}</div>`,`${DN[bi]} is your busiest day`)
+  T('s12 full','var(--coral)','Consistency by group, last 3 months',`<div class="wk grp">${['Push','Pull','Legs'].map(g=>{const p=Math.min(1,days.filter(d=>d>=f3&&dayType[d]===g).length/((today-f3+1)/4));return`<div><span><i data-h="${p}" style="background:${ty[g]}"><b>${Math.round(p*100)}%</b></i></span>${g}</div>`}).join('')}</div>`,'100% means each group once every 4 days')
  ].join('');
  $$('[data-n]').forEach(el=>{const to=+el.dataset.n,d=+el.dataset.d,dl=(+el.closest('.tile').style.getPropertyValue('--i'))*70+250;R?el.textContent=fNum(to,d):count(el,to,d,dl)});
  $$('.heatw').forEach(e=>e.scrollLeft=e.scrollWidth);
- setTimeout(()=>{$$('.rf').forEach(e=>e.style.strokeDashoffset=327*(1-e.dataset.p));$$('.split i').forEach(e=>e.style.flexBasis=e.dataset.p+'%');$$('.wk i').forEach(e=>e.style.height=`calc((100% - 22px)*${e.dataset.h})`)},R?0:600);
+ setTimeout(()=>{$$('.rf').forEach(e=>e.style.strokeDashoffset=327*(1-e.dataset.p));$$('.split i').forEach(e=>e.style.flexBasis=e.dataset.p+'%');$$('.wk i').forEach(e=>e.style.height=`${e.dataset.h*100}%`)},R?0:600);
 }
 $('#grid').onpointermove=e=>{const t=e.target.closest('.tile');if(t){const r=t.getBoundingClientRect();t.style.setProperty('--mx',e.clientX-r.left+'px');t.style.setProperty('--my',e.clientY-r.top+'px')}};
 const e1rm=(w,r)=>100*w/(48.8+53.8*Math.exp(-.075*r));
@@ -938,7 +940,7 @@ function setTab(v){
  $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==v));gv();
  const b=$(`nav button[data-v=${v}]`),p=$('.pill');p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`;
  scrollTo(0,0);
- if(v=='dash'){if(rows)renderDash()}else if(v=='ses')paintSes();else draw();
+ if(v=='dash'){if(rows)renderDash()}else if(v=='ses')paintSes();else if(v=='calc')window.PCT?.calc();else draw();
 }
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.v)};
 let resizeFrame=0;
