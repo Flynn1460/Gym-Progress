@@ -17,6 +17,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .tip .pcw .ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.tip .pcw .pb{display:block;color:var(--mute)}
 .tip .pcm{display:block;margin-top:6px}.pcm text{fill:var(--mute);font-size:9px}.pcm .g2{stroke:#ffffff14}
 .tip .pcx{margin-top:4px;font-size:11px;color:var(--amber)}
+.pcs{margin:10px 0 2px;padding:12px 14px;border-radius:18px;background:#ffffff0d}.pcs .ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:15px}
+.pcs .pb{margin-top:2px;font-size:12px;color:var(--mute)}.pcs svg{display:block;width:100%;height:auto;margin-top:8px}.pcs .pcx{margin-top:4px;font-size:11px;color:var(--amber)}
 #pcdlg{margin:auto;width:min(480px,calc(100% - 20px));max-height:calc(90 * var(--dvh));padding:18px;border:1px solid #ffffff22;border-radius:24px;background:linear-gradient(160deg,var(--t1),var(--t2));color:var(--ink)}
 #pcdlg::backdrop{background:#05060fcc}#pcdlg form{display:grid;gap:10px}#pcdlg h3{font-size:19px;letter-spacing:-.02em}
 #pcdlg label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
@@ -109,8 +111,8 @@ const sgn = v => (v < 0 ? '\u2212' : '+') + Math.abs(v).toFixed(1);
 
 const PG = Array.from({ length: 81 }, (_, i) => 0.001 + i * (0.998 / 80));
 function nice(raw) { const k = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / k; return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * k; }
-function miniChart(sc) {
-  const W = 250, H = 118, m = { l: 30, r: 8, t: 8, b: 22 }, iw = W - m.l - m.r, ih = H - m.t - m.b, d = sc.d, thr = d.thr, xs = PG.map(d.quantile);
+function miniChart(sc, W = 250, H = 118) {
+  const m = { l: 30, r: 8, t: 8, b: 22 }, iw = W - m.l - m.r, ih = H - m.t - m.b, d = sc.d, thr = d.thr, xs = PG.map(d.quantile);
   const lo = xs[0], hi = xs.at(-1), pad = (hi - lo) * 0.04;
   let x0 = sc.shift ? lo - pad : Math.max(0, lo - pad), x1 = hi + pad;
   const span = x1 - x0; x0 = Math.min(x0, sc.x - span * 0.05); x1 = Math.max(x1, sc.x + span * 0.05);
@@ -140,6 +142,14 @@ function tipHtml(name, p) {
 }
 
 let menu = null;
+// the block for the rep sheet of a session: where the set being logged sits on the curve (the white dot moves as the reps change). The caller only asks for exercises that have a link.
+function sessionHtml(name, p) {
+  const sc = score(name, p); if (!sc) return '';
+  const ci = catIdx(sc.d.thr, sc.x), st = sc.d.status, off = [st.age === 'extrapolated' ? 'age' : '', st.bw === 'extrapolated' ? 'bodyweight' : ''].filter(Boolean);
+  return `<div class="pcs"><div class="ph"><b style="color:${C.pct}">Percentile ${pctText(sc.pct)}</b><b style="color:${BAND[ci]}">${NAMES[ci]}</b></div>` +
+    `<div class="pb">${fNum(sc.bw, 1)} kg \u00b7 age ${ageText(sc.age)}${sc.added ? ` \u00b7 scored on added weight ${sgn(sc.x)} kg` : ''}</div>` +
+    miniChart(sc, 340, 170) + (off.length ? `<div class="pcx">${off.join(' and ')} outside the published range, extrapolated</div>` : '') + '</div>';
+}
 function menuClose() {
   if (!menu) return;
   menu.el.remove(); removeEventListener('pointerdown', menu.away, true); removeEventListener('scroll', menuClose, true); removeEventListener('keydown', menu.key, true); menu = null;
@@ -256,5 +266,7 @@ function move(from, to) {
   s.links[b] = s.links[a]; delete s.links[a]; writeStore(); flush(); return true;
 }
 
-window.PCT = { C, BAND, linked, points, score, tipHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge };
+window.PCT = { C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge };
+$$('#list button[data-e]').forEach(paintBadge);
+if (cur) { syncStrength(); paintHead(); draw(); }
 })();

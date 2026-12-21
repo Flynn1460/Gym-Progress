@@ -369,7 +369,7 @@ function pick(e){
  bodyOn=false;$('.predict').style.display='';$('#strength').hidden=!load;cur={e,pts,load,proj:null};const u=load?'kg':'reps';
  $$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.e==e));
  syncStrength();paintTitle(e);$('#unit').textContent=u;$('#goal').value='';$('#out').textContent='';
- paintHead();paintGap(e);
+ paintHead();paintGap(e); // the warning takes room, so it goes in before the chart is sized
  draw('all');
 }
 function monthly(pts,load,u){
@@ -400,13 +400,12 @@ function draw(anim){
  if(!cur){box.innerHTML='<p class="empty">Choose an exercise from the list to plot its progress.</p>';return}
  const {load}=cur,P=window.PCT,V=strengthView(),u=load?'kg':'reps',W=box.clientWidth,H=box.clientHeight,narrow=W<460;
  const col={abs:P?P.C.abs:'#a3d96b',rel:P?P.C.rel:'#5aa9ff',pct:P?P.C.pct:'#d96cf2'},cap={abs:u,rel:'% bw',pct:'pctl'};
- const allPts=cur.pts,base=allPts.filter(p=>p.t>=rangeCutoff(allPts.at(-1)?.t||today));
- const S={};
+ const allPts=cur.pts,base=allPts.filter(p=>p.t>=rangeCutoff(allPts.at(-1)?.t||today)),S={};
  if(V.abs)S.abs=base.map(p=>({...p,v:p.y}));
  if(V.rel)S.rel=base.map(p=>{const b=bodyAt(p.t);return b?{...p,bw:b,v:p.y/b*100}:null}).filter(Boolean);
  if(V.pct)S.pct=P.points(cur.e,base);
  const order=['abs','rel','pct'].filter(k=>S[k]&&S[k].length);
- if(!order.length){box.innerHTML=`<p class="empty">${V.rel&&!V.abs&&!V.pct?'No bodyweight is recorded for this period, so relative strength cannot be shown.':'No usable sets recorded for this exercise.'}</p>`;return}
+ if(!order.length){const msg=V.pct&&!V.abs&&!V.rel?'No percentile scores are available for this period. Check the linked standards and measurement history.':V.rel&&!V.abs&&!V.pct?'No bodyweight is recorded for this period, so relative strength cannot be shown.':'No usable sets recorded for this exercise.';box.innerHTML=`<p class="empty">${msg}</p>`;return}
  const main=order[0],proj=V.abs&&order[0]==='abs'?cur.proj:null;
  const x0=S[main][0].t,x1=Math.max(S[main].at(-1).t,proj?proj.t1:0)||x0+1;
  for(const k of order)S[k]=S[k].filter(p=>p.t>=x0&&p.t<=x1);
@@ -655,6 +654,8 @@ function compare(x,si,w,r){
  const rs=refSet(x,si),tot=isBW(x.name)?bwTot(x.name,w,dn(SES.date)):w,last=rs&&f(rs.t,rs.r)!=null?{v:f(rs.t,rs.r),d:x.refD}:null;
  return{load,cur:f(tot,r),last,best:bestOf(x.name,load)};
 }
+// Where the set being logged sits on the strength curve. Only when the exercise has a Strength Level link (windows/workout/percentile.js); otherwise this is empty and the sheet is unchanged.
+const pcHtml=(x,c)=>{try{return window.PCT&&PCT.sessionHtml&&c.load&&c.cur!=null&&PCT.linked(x.name)?PCT.sessionHtml(x.name,{t:dn(SES.date),y:c.cur}):''}catch(e){return''}};
 function cmpHtml(c){
  const nf=v=>c.load?v.toFixed(1)+' kg':v+' reps';
  if(c.cur==null)return'<p class="hint">Set a weight above 0 to compare against your history.</p>';
@@ -685,7 +686,7 @@ function sheetHtml(){
    +`<input id="rs" class="rs" type="range" min="1" max="15" step="1" value="${Math.min(S.val,15)}" style="--p:calc(17px + (100% - 34px)*${(Math.min(S.val,15)-1)/14})" aria-label="Reps">`
    +`<div class="ticks">${[1,5,10,15].map(v=>`<span style="--f:${(v-1)/14}">${v}</span>`).join('')}</div>`
    +`<p class="hint" id="rhint">${rhint()}</p>`
-   +(c=>`<div id="cmp">${(c.load?`<div class="e1"><span>Estimated 1-rep max</span><b>${c.cur==null?'\u2013':c.cur.toFixed(1)}<small>kg</small></b></div>`:`<p class="hint">1-rep max isn't used for bodyweight work, so reps are compared instead.</p>`)+cmpHtml(c)}</div>`)(compare(x,S.si,s.w,S.val))
+   +(c=>`<div id="cmp">${(c.load?`<div class="e1"><span>Estimated 1-rep max</span><b>${c.cur==null?'\u2013':c.cur.toFixed(1)}<small>kg</small></b></div>`:`<p class="hint">1-rep max isn't used for bodyweight work, so reps are compared instead.</p>`)+cmpHtml(c)+pcHtml(x,c)}</div>`)(compare(x,S.si,s.w,S.val))
    +`<div class="sh-f"><button class="btn alt" data-sh="rclr">Clear</button><button class="btn good" data-sh="rok">Done</button></div>`;
  }
  if(S.kind=='ren'){
@@ -739,7 +740,7 @@ function updReps(keepNum){
  if(!keepNum)$('#rnw').innerHTML=rnHtml(false);
  $('#rhint').textContent=rhint();
  const c=compare(x,SHEET.si,s.w,v);
- $('#cmp').innerHTML=(c.load?`<div class="e1"><span>Estimated 1-rep max</span><b>${c.cur==null?'\u2013':c.cur.toFixed(1)}<small>kg</small></b></div>`:`<p class="hint">1-rep max isn't used for bodyweight work, so reps are compared instead.</p>`)+cmpHtml(c);
+ $('#cmp').innerHTML=(c.load?`<div class="e1"><span>Estimated 1-rep max</span><b>${c.cur==null?'\u2013':c.cur.toFixed(1)}<small>kg</small></b></div>`:`<p class="hint">1-rep max isn't used for bodyweight work, so reps are compared instead.</p>`)+cmpHtml(c)+pcHtml(x,c);
 }
 function setW(v){
  const x=SES.ex[SHEET.ei];v=r2(v);x.ss[SHEET.si].w=v;
