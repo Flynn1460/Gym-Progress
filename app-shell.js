@@ -81,6 +81,22 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 #nt div[data-l=b]::before{content:"\\2022";color:var(--mint)}
 #nt div[data-l=n]::before{content:attr(data-n) "."}
 #nt .cx[data-l]{padding-left:calc(7px + 1.7em)}#nt .cx[data-l]::before{left:7px}
+#nt div[data-l=bi],#nt div[data-l=tri]{padding-left:1.7em}
+#nt div[data-l=bi]::before,#nt div[data-l=tri]::before{content:"";box-sizing:border-box;width:1em;height:1em;top:.3em;left:.15em;border:1.5px solid var(--mute);border-radius:4px;text-align:center;line-height:.8em;font-style:normal;font-weight:700}
+#nt div[data-l=tri][data-c="1"]::before{content:"\\2212";border-color:#b5a15a;color:#b5a15a;background:#b5a15a26}
+#nt div[data-l][data-c="2"]{color:#8fa897;font-style:italic}
+#nt div[data-l][data-c="2"]::before{content:"\\2713";border-color:#4ade80;color:#4ade80}
+#nt>[data-f=o],#nt>[data-f=c]{position:relative;padding-left:1.5em}
+#nt>[data-f=o]::before,#nt>[data-f=c]::before{content:"\\25be";position:absolute;left:.15em;color:var(--mute);cursor:pointer}
+#nt>[data-f=c]::before{content:"\\25b8"}
+#nt>div[data-f=i]{margin-left:.55em;padding-left:.95em;border-left:1px solid #ffffff2e}
+#nt>div[data-f=i][data-l]{padding-left:2.65em}#nt>div[data-f=i][data-l]::before{left:.95em}
+#nt>[data-fh]{display:none}
+#nt div[data-l]::before{cursor:pointer}#nt div[data-l=b]::before,#nt div[data-l=n]::before{cursor:auto}
+#nt div[data-l=bi]::before,#nt div[data-l=tri]::before{pointer-events:auto}
+#nt div[data-f]::before{pointer-events:auto}
+#nt span[data-h]{font-size:28px;line-height:1.25;letter-spacing:-.03em;font-weight:700}
+#fcopy{position:fixed;z-index:50;width:26px;height:26px;padding:0;border:1px solid #ffffff24;border-radius:6px;background:var(--t2);color:var(--ink);cursor:pointer}#fcopy[hidden]{display:none}
 #nt hr{height:1px;margin:14px 0;border:0;background:#ffffff38}
 #nt h1{font-size:28px;line-height:1.25;letter-spacing:-.03em;font-weight:700;padding-bottom:2px}#nt b{font-weight:700}
 /* the command list (typing the backtick), code blocks, timers and tables in a note */
