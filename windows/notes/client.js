@@ -15,11 +15,17 @@ function noteList(){const l=liveN().filter(n=>n.body.toLowerCase().includes(nq.t
  return[['Today',l.filter(n=>age(n)<1)],['Previous 7 days',l.filter(n=>age(n)>=1&&age(n)<7)],['Earlier',l.filter(n=>age(n)>=7)]].filter(g=>g[1].length).map(([h,g])=>`<h3>${h}</h3><div class="ng">${g.map(noteRow).join('')}</div>`).join('')||'<p class="sub">No notes.</p>'}
 
 const NOTE_TAGS={B:'b',STRONG:'b',I:'i',EM:'i',U:'u',H1:'h1',H2:'h1',H3:'h1',BR:'br',HR:'hr',DIV:'div',P:'div'},BLK=new Set(['DIV','P','H1','H2','H3','HR']);
+// Code blocks, tables and timers are kept as <div data-code>, <div data-tbl> and <span data-t> (see the sections further down).
 function cleanHtml(html){
  const src=new DOMParser().parseFromString('<body>'+html,'text/html').body,out=document.createElement('div');
  const walk=(from,to)=>{for(const n of from.childNodes){
   if(n.nodeType===3){to.append(n.data);continue}
   if(n.nodeType!==1||/^(SCRIPT|STYLE)$/.test(n.nodeName))continue;
+  if(n.nodeName==='DIV'&&n.hasAttribute('data-code')){const el=document.createElement('div'),k=document.createElement('code'),lg=n.getAttribute('data-code'),c=n.querySelector('code');
+   el.setAttribute('data-code',lg in CODE_LANG?lg:'');k.textContent=c?codeText(c):'';el.append(k);to.append(el);continue}
+  if(n.nodeName==='DIV'&&n.hasAttribute('data-tbl')){const t=n.querySelector('table');if(t)to.append(cleanTable(t));continue}
+  if(n.nodeName==='SPAN'&&n.hasAttribute('data-t')){const t=+n.getAttribute('data-t');
+   if(t>0){const el=document.createElement('span');el.setAttribute('data-t',Math.round(t));el.setAttribute('contenteditable','false');el.textContent=n.textContent;to.append(el);continue}}
   const tag=NOTE_TAGS[n.nodeName];
   if(tag==='br'||tag==='hr'){to.append(document.createElement(tag));continue}
   if(tag){const el=document.createElement(tag);to.append(el);
@@ -30,6 +36,18 @@ function cleanHtml(html){
    if(fw==='bold'||+fw>=600)tags.push('b');if(st.fontStyle==='italic')tags.push('i');if(/underline/.test(st.textDecoration+st.textDecorationLine))tags.push('u');
    for(const t of tags)dest=dest.appendChild(document.createElement(t))}
   walk(n,dest)}};
+ // a table keeps its rows, cells and sizes (data-w on each column, data-h on a row); every row is made as long as the longest
+ function cleanTable(t){
+  const rows=[...t.querySelectorAll('tr')],cols=Math.max(1,...rows.map(r=>r.children.length)),src=[...t.querySelectorAll('col')];
+  const w=document.createElement('div');w.setAttribute('data-tbl','');
+  const tb=document.createElement('table'),cg=document.createElement('colgroup'),body=document.createElement('tbody');
+  for(let i=0;i<cols;i++){const c=document.createElement('col'),v=parseInt(src[i]&&src[i].getAttribute('data-w'),10);c.setAttribute('data-w',v>=40&&v<=1200?v:TBL_W);cg.append(c)}
+  for(const r of rows.length?rows:[document.createElement('tr')]){
+   const tr=document.createElement('tr'),h=parseInt(r.getAttribute&&r.getAttribute('data-h'),10);if(h>=28&&h<=1200)tr.setAttribute('data-h',h);
+   for(let i=0;i<cols;i++){const td=document.createElement('td');if(r.children&&r.children[i])walk(r.children[i],td);if(!td.firstChild)td.append(document.createElement('br'));tr.append(td)}
+   body.append(tr)}
+  tb.append(cg,body);w.append(tb);return w;
+ }
  walk(src,out);return out.innerHTML;
 }
 const htmlFor=n=>(n.html!=null?cleanHtml(n.html):n.body.split('\n').map(l=>`<div>${l?esc(l):'<br>'}</div>`).join(''))||'<div><br></div>';
@@ -37,11 +55,14 @@ const tx=(n,top)=>n.nodeType===3?n.data.replace(/\u00a0/g,' '):n.nodeName==='BR'
 function blocks(ed){
  const out=[];let run=null;
  for(const n of ed.childNodes){
-  if(n.nodeType===1&&BLK.has(n.nodeName)){run=null;out.push({nodes:[n],t:tx(n,true),l:n.getAttribute('data-l'),n:n.getAttribute('data-n'),hr:n.nodeName==='HR'})}
+  if(n.nodeType===1&&BLK.has(n.nodeName)){run=null;const o=n.nodeName==='DIV'?(n.hasAttribute('data-code')?'code':n.hasAttribute('data-tbl')?'tbl':''):'';
+   // a code block or table counts as an empty line for the commands (nothing in it is ever read as a command)
+   out.push({nodes:[n],t:o?'':tx(n,true),l:o?null:n.getAttribute('data-l'),n:n.getAttribute('data-n'),hr:n.nodeName==='HR',obj:o})}
   else{if(!run){run={nodes:[],t:''};out.push(run)}run.nodes.push(n);run.t+=tx(n,true)}}
  out.forEach(b=>b.t=b.t.replace(/\n$/,''));return out;
 }
-const bodyOf=ed=>blocks(ed).map(b=>b.hr?'---':b.l==='b'?'- '+b.t:b.l==='n'?(b.n||1)+'. '+b.t:b.t).join('\n');
+const objText=(n,o)=>o==='code'?'```'+n.getAttribute('data-code')+'\n'+(n.querySelector('code')?codeText(n.querySelector('code')):'')+'\n```':[...n.querySelectorAll('tr')].map(r=>[...r.children].map(c=>tx(c,true).replace(/\n+/g,' ').trim()).join(' | ')).join('\n');
+const bodyOf=ed=>blocks(ed).map(b=>b.obj?objText(b.nodes[0],b.obj):b.hr?'---':b.l==='b'?'- '+b.t:b.l==='n'?(b.n||1)+'. '+b.t:b.t).join('\n');
 function caretOffset(ed){const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;const r=document.createRange();r.selectNodeContents(ed);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length}
 function setCaret(ed,off){
  const r=document.createRange(),w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT);let n,left=off,placed=false;
@@ -51,17 +72,17 @@ function setCaret(ed,off){
 }
 function saveNote(){
  const ed=$('#nt'),n=N.find(x=>x.id===nid);if(!n||!ed)return;
- renumber(ed);n.html=cleanHtml(ed.innerHTML);n.body=bodyOf(ed);n.u=Date.now();dirty=true;keep();ed.toggleAttribute('data-empty',!n.body);noteSeen(n.id);
+ ntTail(ed);renumber(ed);n.html=cleanHtml(ed.innerHTML);n.body=bodyOf(ed);n.u=Date.now();dirty=true;keep();ed.toggleAttribute('data-empty',!n.body);noteSeen(n.id);tcPlace();
 }
 function paintNotes(){
  const n=liveN().find(x=>x.id===nid),ed=$('#nt');
  if(n&&ed&&ed.dataset.id===n.id){
-  if(n.body!==bodyOf(ed)||(n.html!=null&&cleanHtml(n.html)!==cleanHtml(ed.innerHTML))){const p=caretOffset(ed);ed.innerHTML=htmlFor(n);ed.toggleAttribute('data-empty',!n.body);cmdPaint(ed);if(p!=null)setCaret(ed,p)}
+  if(n.body!==bodyOf(ed)||(n.html!=null&&cleanHtml(n.html)!==cleanHtml(ed.innerHTML))){const p=caretOffset(ed);ntSet(ed,n);cmdPaint(ed);if(p!=null)setCaret(ed,p)}
   return}
  if(n){
   $('#notes').innerHTML=`<div class="fl"><button class="npill" data-back title="All notes (Alt+${ak('note-all')})" aria-keyshortcuts="Alt+${ak('note-all')}"><span aria-hidden="true">\u2039</span> All notes</button><span class="g"></span><button class="npill npill-del" data-del title="Delete note (Alt+${ak('note-del')})" aria-keyshortcuts="Alt+${ak('note-del')}">Delete</button></div><div id="nt" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start typing" data-id="${esc(n.id)}" autocorrect="off" spellcheck="true"></div>`;
-  const e=$('#nt');e.innerHTML=htmlFor(n);e.toggleAttribute('data-empty',!n.body);cmdPaint(e);wkoSoon();nfShow(true);return}
- nid=null;nfShow(false);hlClear();
+  const e=$('#nt');ntSet(e,n);cmdPaint(e);wkoSoon();nfShow(true);return}
+ nid=null;nfShow(false);hlClear();cmHide();tcHide();
  $('#notes').innerHTML=`<h2>Notes</h2><input class="fi" id="nq" type="search" placeholder="Search" value="${esc(nq)}"><div id="nl">${noteList()}</div><p class="sub nkh">Shortcuts: ${ALT_DEFS.filter(d=>d.scope==='notes').map(d=>`Alt+${altKey(d)} ${d.name.toLowerCase()}`).join(' \u00b7 ')} \u00b7 tap Alt on its own to see them all</p><button class="btn fab" data-new aria-label="New note" title="New note (Alt+${ak('note-new')})" aria-keyshortcuts="Alt+${ak('note-new')}">✎ New</button>`;
 }
 function noteAct(kind,r,id){
@@ -73,9 +94,9 @@ function noteAct(kind,r,id){
  r=r||{left:innerWidth/2-40,top:innerHeight/2,width:80,height:40};
  keep();paintNotes();
  if(nid){noteSeen(nid,true);grow($('#notes'),r);$('#nt').focus();if(kind==='new')nfDo('h1')}else grow($$('.nr').find(x=>x.dataset.id===old),{left:0,top:0,width:innerWidth,height:innerHeight})}
-$('#notes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const r=b.getBoundingClientRect();
+$('#notes').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-cc')){codeCopy(b);return}const r=b.getBoundingClientRect();
  if(b.dataset.new!==undefined)noteAct('new',r);else if(b.dataset.id)noteAct('open',r,b.dataset.id);else if(b.dataset.back!==undefined)noteAct('back',r);else if(b.dataset.del!==undefined)noteAct('del',r)};
-$('#notes').oninput=e=>{if(e.target.id==='nt'){if(/^insert(Composition)?Text$/.test(e.inputType||''))listAuto(e.target);else if(e.inputType==='insertParagraph')listCarry(e.target);saveNote();cmdPaint(e.target);wkoSoon()}else if(e.target.id==='nq'){nq=e.target.value;$('#nl').innerHTML=noteList()}};
+$('#notes').oninput=e=>{if(e.target.id==='nt'){if(/^insert(Composition)?Text$/.test(e.inputType||''))listAuto(e.target);else if(e.inputType==='insertParagraph')listCarry(e.target);saveNote();cmdPaint(e.target);wkoSoon();cmUpdate(e.target)}else if(e.target.matches&&e.target.matches('div[data-code] > code')){saveNote();codePaint($('#nt'))}else if(e.target.id==='nq'){nq=e.target.value;$('#nl').innerHTML=noteList()}};
 
 const caretBlock=ed=>{const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;let n=s.anchorNode;while(n&&n.parentNode!==ed)n=n.parentNode;return n&&n.nodeType===1&&n!==ed?n:null};
 const textBeforeCaret=(b,s)=>{const r=document.createRange();r.selectNodeContents(b);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().replace(/\u00a0/g,' ')};
@@ -91,7 +112,7 @@ function listAuto(ed){
  let b=caretBlock(ed);
  if(!b&&s.anchorNode!==ed&&ed.contains(s.anchorNode)){
   const an=s.anchorNode,ao=s.anchorOffset;wrapLoose(ed);const r=document.createRange();r.setStart(an,ao);r.collapse(true);s.removeAllRanges();s.addRange(r);b=caretBlock(ed)}
- if(!b||(b.nodeName!=='DIV'&&b.nodeName!=='P')||b.getAttribute('data-l'))return false;
+ if(!b||(b.nodeName!=='DIV'&&b.nodeName!=='P')||b.getAttribute('data-l')||b.hasAttribute('data-code')||b.hasAttribute('data-tbl'))return false;
  const m=/^(?:-|(\d{1,3})\.) $/.exec(textBeforeCaret(b,s));if(!m)return false;
  if(inWkoRegion(ed,b))return false;
  const r=document.createRange();r.selectNodeContents(b);r.setEnd(s.anchorNode,s.anchorOffset);r.deleteContents();
@@ -104,7 +125,7 @@ function listCarry(ed){
  const p=c.previousElementSibling,has=x=>x&&x.getAttribute&&x.getAttribute('data-l');
  const copy=(from,to)=>{to.setAttribute('data-l',from.getAttribute('data-l'));if(from.getAttribute('data-n'))to.setAttribute('data-n',from.getAttribute('data-n'))};
  if(has(p)&&!has(c)&&c.nodeName==='DIV')copy(p,c);
- else if(has(c)&&!has(p)&&p&&p.nodeName==='DIV'&&!p.textContent.trim())copy(c,p);
+ else if(has(c)&&!has(p)&&p&&p.nodeName==='DIV'&&!p.hasAttribute('data-tbl')&&!p.hasAttribute('data-code')&&!p.textContent.trim())copy(c,p);
  renumber(ed);
 }
 function listKey(e,ed){
@@ -120,6 +141,7 @@ function listKey(e,ed){
 const NF_KEYS={b:'bold',i:'italic',u:'underline'};
 $('#notes').addEventListener('keydown',e=>{
  if(e.target.id!=='nt')return;
+ if(!e.isComposing){if(CM.el&&cmKey(e))return;if(e.key==='Tab'&&tblTabKey(e))return}
  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&NF_KEYS[e.key.toLowerCase()]){e.preventDefault();nfDo(NF_KEYS[e.key.toLowerCase()]);return}
  if(e.isComposing)return;
  if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&cmdEnter(e.target)){e.preventDefault();return}
@@ -177,15 +199,24 @@ NF.addEventListener('click',e=>{
 document.addEventListener('pointerdown',e=>{if(phone()&&NF.classList.contains('open')&&!NF.contains(e.target))nfOpen(false,false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phone()&&NF.classList.contains('open'))nfOpen(false,false)});
 
-const CMD_NAMES=['div','wko-upload','wko-backups','version-change'];
+// fill: what Enter writes for a command that needs more from you (back: how many characters to step the cursor back into it); no fill = it runs at once
+const CMD_DEFS=[
+ {n:'div',d:'Divider line'},
+ {n:'code',d:'Code block'},
+ {n:'table',d:'Table you can add rows and columns to'},
+ {n:'timer',d:'Countdown: timer "14:30", "14:30:05" or "25th 14:30"',fill:'timer ""',back:1},
+ {n:'wko-upload',d:'Upload workouts: wko-upload ** data **',fill:'wko-upload ** ',back:0},
+ {n:'wko-backups',d:'Workbook backups'},
+ {n:'version-change',d:'Set the app version: version-change "1.2"',fill:'version-change ""',back:1}];
+const CMD_NAMES=CMD_DEFS.map(d=>d.n);
 const WKO_ISSUE='\u26a0 wko-upload: ',WKO_WARN='\u26a0 wko-upload (warning): ',isIssue=t=>t.startsWith(WKO_ISSUE)||t.startsWith(WKO_WARN);
-const WKO_RX=/^\\wko-upload\s*\*\*([\s\S]*?)\*\*/i;
+const WKO_RX=/^`wko-upload\s*\*\*([\s\S]*?)\*\*/i;
 const CMD={ok:false,text:'',plan:null,res:null,busy:false};
 let wkoT=0;
 const wkoSoon=()=>{clearTimeout(wkoT);wkoT=setTimeout(wkoCheck,500)};
 const HL=typeof CSS!=='undefined'&&!!CSS.highlights&&typeof Highlight==='function';
 const hlSet=(name,rs)=>{if(!HL)return;if(rs.length)CSS.highlights.set(name,new Highlight(...rs));else CSS.highlights.delete(name)};
-const hlClear=()=>{hlSet('ncmd',[]);hlSet('nok',[])};
+const hlClear=()=>{hlSet('ncmd',[]);hlSet('nok',[]);for(const k of['kw','str','num','com','fn','tag','attr'])hlSet('ck-'+k,[])};
 function domPos(b,off){
  let left=off,last=null;
  const walk=n=>{
@@ -212,7 +243,7 @@ function cmdScan(ed){
   const k=real.findIndex(b=>b.nodes.some(n=>n===sel.anchorNode||n.contains(sel.anchorNode)));
   if(k>=0){const r=document.createRange();r.setStartBefore(real[k].nodes[0]);r.setEnd(sel.anchorNode,sel.anchorOffset);car={k,off:r.toString().length}}}
  const toks=[];
- real.forEach((b,k)=>{const rx=/(^|\s)(\\([a-z-]*))(?=$|\s|\*)/gi;let m;
+ real.forEach((b,k)=>{const rx=/(^|\s)(`([a-z-]*))(?=$|\s|\*)/gi;let m;
   while(m=rx.exec(b.t)){const s0=m.index+m[1].length;toks.push({k,s:s0,e:s0+m[2].length,name:m[3].toLowerCase(),abs:starts[k]+s0})}});
  let wko=null;const wt=toks.find(t=>t.name==='wko-upload');
  if(wt){
@@ -222,6 +253,11 @@ function cmdScan(ed){
  const free=toks.filter(t=>!(wko&&t!==wko.tok&&t.abs>=wko.a&&t.abs<wko.z));
  for(const t of free){
   const after=real[t.k].t[t.e],exact=CMD_NAMES.includes(t.name);
+  if(t.name==='timer'){ // `timer "X": the quoted time is part of the command
+   const line=real[t.k].t,m=/^(\s+["\u201c])([^"\u201c\u201d\n]*)(["\u201d])/.exec(line.slice(t.e)),inCar=car&&car.k===t.k;
+   if(m){t.e+=m[0].length;t.arg=m[2];t.kind=parseTimer(m[2])?'full':inCar&&car.off>=t.s&&car.off<=t.e?'part':null}
+   else t.kind=inCar&&car.off===line.length&&car.off>=t.e&&/^\s*["\u201c]?[^"\u201c\u201d\n]*$/.test(line.slice(t.e))?'part':null;
+   continue}
   t.kind=exact&&(t.name==='wko-upload'||after!=='*')?'full':!exact&&car&&car.k===t.k&&car.off===t.e&&CMD_NAMES.some(n=>n.startsWith(t.name))?'part':null}
  for(const t of free)if(t.kind==='full'&&t.name==='version-change'){
   const line=real[t.k].t,m=/^\s+["\u201c\u201d]([^"\u201c\u201d]{1,24})["\u201c\u201d]/.exec(line.slice(t.e));
@@ -245,6 +281,7 @@ function cmdPaint(ed){
   const c=cat.get(b),cls=c?`cx cx-${c}${cat.get(sc.all[i-1])!==c?' cx-s':''}${cat.get(sc.all[i+1])!==c?' cx-e':''}`:'';
   for(const n of b.nodes)if(n.nodeType===1){if(cls){if(n.className!==cls)n.className=cls}else if(n.hasAttribute('class'))n.removeAttribute('class')}});
  for(const name of['cmd','ok'])hlSet('n'+name,rng[name].map(([b,o0,o1])=>{const r=document.createRange(),A=domPos(b,o0),Z=domPos(b,o1);r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);return r}));
+ codePaint(ed);
 }
 function wkoLines(ed,after,lines){
  blocks(ed).filter(b=>isIssue(b.t)).forEach(b=>b.nodes.forEach(n=>n.remove()));
@@ -274,7 +311,9 @@ function cmdEnter(ed){
   wkoStart(ed);return true}
  const t=sc.toks.find(t=>t.kind==='full'&&t.k===sc.car.k&&sc.car.off>=t.s&&sc.car.off<=(t.argEnd===undefined?t.e:t.argEnd));
  if(!t)return false;
- if(t.name==='div')cmdDiv(ed,t);else if(t.name==='wko-backups')cmdBackups(ed,t);else if(t.name==='version-change'&&t.valid)cmdVersion(ed,t);else return false;
+ if(t.name==='div')cmdDiv(ed,t);else if(t.name==='code')cmdDiv(ed,t,codeNew,el=>{const c=el.querySelector('code');c.focus({preventScroll:true});putCaret(c,0)});
+ else if(t.name==='table')cmdDiv(ed,t,()=>tblNew(),el=>tblCaret(el.querySelector('td')));
+ else if(t.name==='timer')cmdTimer(ed,t);else if(t.name==='wko-backups')cmdBackups(ed,t);else if(t.name==='version-change'&&t.valid)cmdVersion(ed,t);else return false;
  return true;
 }
 function dropText(ed,sc,k0,o0,k1,o1){
@@ -304,7 +343,7 @@ function cmdBackups(ed,t0){
  wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name===t0.name&&x.abs===t0.abs);if(!t)return;
  cursorAt(dropText(ed,sc,t.k,t.s,t.k,t.e));cmdDone(ed);wkoBackups();
 }
-function cmdDiv(ed,t0){
+function cmdDiv(ed,t0,mk,place){
  wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name===t0.name&&x.abs===t0.abs);if(!t)return;
  const b=sc.real[t.k],blk=b.nodes[0],A=domPos(b,t.s),Z=domPos(b,t.e),r=document.createRange();
  r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);r.deleteContents();
@@ -313,9 +352,9 @@ function cmdDiv(ed,t0){
  const tw=document.createTreeWalker(nd,NodeFilter.SHOW_TEXT);let x=tw.nextNode();if(x)x.data=x.data.replace(/^[\s\u00a0]+/,'');
  if(!nd.textContent.trim())nd.innerHTML='<br>';
  const tw2=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT);let lastT=null,y;while(y=tw2.nextNode())lastT=y;if(lastT)lastT.data=lastT.data.replace(/[\s\u00a0]+$/,'');
- const hr=document.createElement('hr');
+ const hr=mk?mk():document.createElement('hr');
  if(!blk.textContent.trim())blk.replaceWith(hr,nd);else blk.after(hr,nd);
- putCaret(nd,0);cmdDone(ed,true);
+ if(place){cmdDone(ed,true);place(hr)}else{putCaret(nd,0);cmdDone(ed,true)}
 }
 function wkoStart(ed){
  const plan=CMD.plan;
@@ -373,7 +412,7 @@ async function wkoBackups(msg){
 let cpT=0;
 document.addEventListener('selectionchange',()=>{
  if(document.body.dataset.app!=='notes'||cpT)return;
- cpT=requestAnimationFrame(()=>{cpT=0;const ed=$('#nt'),a=getSelection().anchorNode;if(ed&&a&&ed.contains(a))cmdPaint(ed)})});
+ cpT=requestAnimationFrame(()=>{cpT=0;const ed=$('#nt'),a=getSelection().anchorNode;if(ed&&a&&ed.contains(a)){cmdPaint(ed);cmUpdate(ed);tcSel(ed)}})});
 altOn('note-new',()=>noteAct('new'));
 altOn('note-all',()=>{if($('#nt'))noteAct('back')});
 altOn('note-del',()=>{if($('#nt'))noteAct('del')});
@@ -382,3 +421,335 @@ altOn('note-title',()=>{if($('#nt'))nfDo('h1')});
 altOn('note-text',()=>{if($('#nt'))nfDo('p')});
 altOn('note-menu',()=>{if($('#nt'))nfOpen(!NF.classList.contains('open'))});
 addEventListener('altchange',()=>{nfTitles();if(!nid&&document.body.dataset.app==='notes')paintNotes()});
+
+// =====================================================================================================================================
+// ----- the command list: typing ` opens it (like Notion's / menu) -----
+// The list shows every command that could still be what you are typing and narrows as you add letters. The first one is highlighted; Up/Down move the highlight, Enter (or Tab, or a tap) picks it.
+// A command that needs more from you (`wko-upload, `timer) is filled in so you can carry on typing; one that needs nothing (`div, `code, `table, `wko-backups) simply runs. Esc closes the list.
+const CM={el:null,items:[],sel:0,typed:null,len:0};
+// where the cursor is, if it sits right after a ` (and the letters typed after it) at the start of a line or after a space, outside the `wko-upload data
+function cmCtx(ed){
+ const s=getSelection();if(!s.rangeCount||!s.isCollapsed||!ed.contains(s.anchorNode)||s.anchorNode.nodeType!==3)return null;
+ const m=/(^|\s)`([a-z-]*)$/i.exec(s.anchorNode.data.slice(0,s.anchorOffset));if(!m)return null;
+ const sc=cmdScan(ed);
+ if(sc.wko&&sc.car){const abs=sc.starts[sc.car.k]+sc.car.off,at=abs-m[2].length-1;if(at>sc.wko.a&&abs<=sc.wko.z)return null}
+ return{typed:m[2].toLowerCase(),len:m[2].length+1};
+}
+function cmHide(){if(CM.el)CM.el.hidden=true;CM.typed=null}
+function cmUpdate(ed){
+ const c=ed&&ed.isConnected&&document.activeElement===ed?cmCtx(ed):null,items=c?CMD_DEFS.filter(d=>d.n.startsWith(c.typed)):[];
+ if(!items.length){cmHide();return}
+ if(c.typed!==CM.typed)CM.sel=0;
+ CM.items=items;CM.typed=c.typed;CM.len=c.len;CM.sel=Math.min(CM.sel,items.length-1);
+ if(!CM.el){CM.el=make('div','ncm');CM.el.setAttribute('role','listbox');CM.el.setAttribute('aria-label','Commands');
+  CM.el.addEventListener('mousedown',e=>{e.preventDefault();const b=e.target.closest('[data-i]');if(b)cmPick(+b.dataset.i)});
+  CM.el.addEventListener('mousemove',e=>{const b=e.target.closest('[data-i]');if(b&&+b.dataset.i!==CM.sel){CM.sel=+b.dataset.i;cmMark()}})}
+ CM.el.innerHTML=items.map((d,i)=>`<button type="button" role="option" tabindex="-1" data-i="${i}" aria-selected="${i===CM.sel}" class="${i===CM.sel?'on':''}"><b>\`${d.n}</b><span>${esc(d.d)}</span></button>`).join('');
+ CM.el.hidden=false;
+ // under the cursor (above it when there is no room below)
+ const s=getSelection(),r=s.getRangeAt(0).cloneRange();r.collapse(true);
+ let q=r.getClientRects()[0];if(!q){const b=caretBlock(ed)||s.anchorNode.parentElement;q=b.getBoundingClientRect()}
+ const w=CM.el.offsetWidth,h=CM.el.offsetHeight;
+ CM.el.style.left=Math.max(8,Math.min(q.left,innerWidth-w-8))+'px';
+ CM.el.style.top=Math.max(8,q.bottom+h+12>innerHeight?q.top-h-6:q.bottom+6)+'px';
+}
+function cmMark(){if(!CM.el)return;[...CM.el.children].forEach((b,i)=>{b.classList.toggle('on',i===CM.sel);b.setAttribute('aria-selected',i===CM.sel)});const on=CM.el.children[CM.sel];if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest'})}
+function cmKey(e){
+ if(!CM.el||CM.el.hidden)return false;
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();CM.sel=(CM.sel+(e.key==='ArrowDown'?1:-1)+CM.items.length)%CM.items.length;cmMark();return true}
+ if((e.key==='Enter'||e.key==='Tab')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();cmPick(CM.sel);return true}
+ if(e.key==='Escape'){e.preventDefault();cmHide();return true}
+ return false;
+}
+function cmPick(i){
+ const ed=$('#nt'),d=CM.items[i],n=CM.len;if(!ed||!d)return;cmHide();
+ const s=getSelection(),a=s.anchorNode,o=s.anchorOffset;
+ if(!a||a.nodeType!==3||o<n)return;
+ const r=document.createRange();r.setStart(a,o-n);r.setEnd(a,o);s.removeAllRanges();s.addRange(r);
+ document.execCommand('insertText',false,'`'+(d.fill||d.n));
+ if(d.fill){for(let k=0;k<d.back;k++)getSelection().modify('move','backward','character');saveNote();cmdPaint(ed);wkoSoon();return}
+ saveNote();cmdPaint(ed);
+ cmdEnter(ed); // a command with nothing to fill in: run it
+}
+$('#notes').addEventListener('focusout',e=>{if(e.target.id==='nt')cmHide()});
+
+// ----- code blocks (`code): a Notion-style block with a language label, a Copy button and the same monospace font -----
+// Saved as <div data-code="js"><code>text</code></div>. The visible header (language list, Copy button) is rebuilt every time the note is shown and is never saved.
+// Inside the block Enter makes a new line (keeping the indent), Tab indents, Shift+Tab takes the indent off, Ctrl/Cmd+Enter or the Down arrow on the last line leaves the block,
+// the Up arrow on the first line goes to the line above, and Backspace in an empty block removes it. Colours come from the CSS Custom Highlight API, so the text itself stays plain.
+const CODE_LANG={'':'Plain text',js:'JavaScript',ts:'TypeScript',py:'Python',cpp:'C++',c:'C',java:'Java',json:'JSON',html:'HTML',css:'CSS',sql:'SQL',sh:'Bash'};
+function codeText(c){let s='';const w=n=>{for(const k of n.childNodes){if(k.nodeType===3)s+=k.data;else if(k.nodeName==='BR'){if(k!==c.lastChild)s+='\n'}else w(k)}};w(c);return s}
+function codeBuild(w){
+ const lg=w.getAttribute('data-code');w.setAttribute('data-code',lg in CODE_LANG?lg:'');w.setAttribute('contenteditable','false');
+ let h=w.querySelector('.nc-h');
+ if(!h){h=document.createElement('div');h.className='nc-h';
+  h.innerHTML=`<select class="nc-lang" aria-label="Code language">${Object.entries(CODE_LANG).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="nc-copy" data-cc tabindex="-1" aria-label="Copy code">Copy</button>`;
+  w.prepend(h)}
+ h.querySelector('select').value=w.getAttribute('data-code');
+ let c=w.querySelector('code');if(!c){c=document.createElement('code');w.append(c)}
+ c.setAttribute('contenteditable','plaintext-only');c.setAttribute('spellcheck','false');c.setAttribute('autocapitalize','off');c.setAttribute('aria-label','Code');
+}
+function codeNew(){const w=document.createElement('div');w.setAttribute('data-code','');w.append(document.createElement('code'));codeBuild(w);return w}
+function codeCopy(b){
+ const t=codeText(b.closest('[data-code]').querySelector('code')),ok=()=>{b.textContent='Copied';b.classList.add('ok');setTimeout(()=>{b.textContent='Copy';b.classList.remove('ok')},1300)};
+ const old=()=>{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();try{document.execCommand('copy');ok()}catch(_){toast('Could not copy',true)}a.remove()};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,old);else old();
+}
+$('#notes').addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('nc-lang')){e.target.closest('[data-code]').setAttribute('data-code',e.target.value);saveNote();codePaint($('#nt'))}});
+const codeOff=c=>{const s=getSelection();if(!s.rangeCount||!c.contains(s.anchorNode))return -1;const r=document.createRange();r.selectNodeContents(c);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length};
+function codeLeave(c,dir){
+ const w=c.parentElement;let to=dir>0?w.nextElementSibling:w.previousElementSibling;
+ if(!to&&dir>0){to=document.createElement('div');to.innerHTML='<br>';w.after(to)}
+ if(!to)return;
+ const ed=$('#nt');ed.focus({preventScroll:true});
+ const inner=to.querySelector&&to.querySelector('code');
+ if(inner){inner.focus({preventScroll:true});const r=document.createRange();r.selectNodeContents(inner);r.collapse(dir>0);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+ else if(to.hasAttribute('data-tbl')){const tds=to.querySelectorAll('td');tblCaret(dir>0?tds[0]:tds[tds.length-1],dir<0)}
+ else{const r=document.createRange();r.selectNodeContents(to);r.collapse(dir>0);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+ if(to.scrollIntoView)to.scrollIntoView({block:'nearest'});
+}
+function codeKey(e){
+ const c=e.target;if(!c||!c.matches||!c.matches('div[data-code] > code')||e.isComposing)return;
+ const s=getSelection(),k=e.key,ctrl=e.ctrlKey||e.metaKey,txt=codeText(c);
+ if(k==='Tab'&&!ctrl&&!e.altKey){
+  e.preventDefault();
+  if(!e.shiftKey)document.execCommand('insertText',false,'  ');
+  else{const o=codeOff(c),ls=txt.lastIndexOf('\n',Math.max(0,o)-1)+1,m=/^ {1,2}|^\t/.exec(txt.slice(ls));
+   if(m&&o>=ls){const sel=getSelection(),r=document.createRange();let acc=0,found=false;
+    const tw=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);let n;
+    while(n=tw.nextNode()){if(acc+n.data.length>=ls+m[0].length){r.setStart(n,ls-acc);r.setEnd(n,ls-acc+m[0].length);found=true;break}acc+=n.data.length}
+    if(found){const keep=o-m[0].length;sel.removeAllRanges();sel.addRange(r);document.execCommand('delete');const t2=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);let a2=0,n2;while(n2=t2.nextNode()){if(a2+n2.data.length>=keep){putCaret(n2,keep-a2);break}a2+=n2.data.length}}}}
+  return}
+ if(k==='Enter'&&ctrl){e.preventDefault();codeLeave(c,1);return}
+ if(k==='Enter'&&!e.altKey){
+  e.preventDefault();
+  const o=Math.max(0,codeOff(c)),ls=txt.lastIndexOf('\n',o-1)+1,ind=/^[ \t]*/.exec(txt.slice(ls,o))[0];
+  document.execCommand('insertText',false,'\n'+ind);return}
+ if(k==='Backspace'&&!txt&&s.isCollapsed){
+  e.preventDefault();const w=c.parentElement,d=document.createElement('div');d.innerHTML='<br>';w.replaceWith(d);
+  const ed=$('#nt');ed.focus({preventScroll:true});putCaret(d,0);saveNote();cmdPaint(ed);return}
+ if(!ctrl&&!e.altKey&&!e.shiftKey&&s.isCollapsed){
+  const o=codeOff(c);
+  if(k==='ArrowDown'&&o>=0&&txt.indexOf('\n',o)<0){e.preventDefault();codeLeave(c,1)}
+  else if(k==='ArrowUp'&&o>=0&&txt.lastIndexOf('\n',o-1)<0){e.preventDefault();codeLeave(c,-1)}
+  else if(k==='ArrowRight'&&o===txt.length){e.preventDefault();codeLeave(c,1)}
+  else if(k==='ArrowLeft'&&o===0&&c.parentElement.previousElementSibling){e.preventDefault();codeLeave(c,-1)}}
+}
+$('#notes').addEventListener('keydown',codeKey);
+// colour coding
+const CK_NAMES=['kw','str','num','com','fn','tag','attr'];
+const CK_R={cs:/\/\/.*|\/\*[\s\S]*?(?:\*\/|$)/,hash:/#.*/,dash:/--.*/,cc:/\/\*[\s\S]*?(?:\*\/|$)/,dq:/"(?:\\.|[^"\\\n])*"?/,sq:/'(?:\\.|[^'\\\n])*'?/,bt:/`(?:\\[\s\S]|[^`\\])*`?/,tq:/"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)/,num:/\b\d[\w.]*\b/,fn:/\b[A-Za-z_]\w*(?=\()/};
+const CK_KW={
+ js:'break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new of return static super switch this throw try typeof var void while with yield async await true false null undefined interface type enum implements readonly',
+ cpp:'alignas auto bool break case catch char class const constexpr continue default delete do double else enum explicit extern false float for friend goto if inline int long mutable namespace new noexcept nullptr operator private protected public return short signed sizeof static struct switch template this throw true try typedef typename union unsigned using virtual void volatile while include define',
+ java:'abstract boolean break byte case catch char class const continue default do double else enum extends final finally float for if implements import instanceof int interface long new null package private protected public return short static super switch this throw throws true false try void volatile while',
+ py:'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield self',
+ sql:'select from where insert into values update set delete create table drop alter add join left right inner outer on group by order having limit offset as and or not null is in like distinct union all primary key foreign references index unique default count sum avg min max case when then else end',
+ sh:'if then else elif fi for while do done case esac function in echo cd ls export return exit local'};
+const ckKw=(w,f)=>new RegExp('\\b(?:'+w.split(' ').join('|')+')\\b',f);
+const CK_SET={
+ js:[['com',CK_R.cs],['str',CK_R.dq],['str',CK_R.sq],['str',CK_R.bt],['num',CK_R.num],['kw',ckKw(CK_KW.js)],['fn',CK_R.fn]],
+ cpp:[['com',CK_R.cs],['str',CK_R.dq],['str',CK_R.sq],['num',CK_R.num],['kw',ckKw(CK_KW.cpp)],['fn',CK_R.fn]],
+ java:[['com',CK_R.cs],['str',CK_R.dq],['str',CK_R.sq],['num',CK_R.num],['kw',ckKw(CK_KW.java)],['fn',CK_R.fn]],
+ py:[['com',CK_R.hash],['str',CK_R.tq],['str',CK_R.dq],['str',CK_R.sq],['num',CK_R.num],['kw',ckKw(CK_KW.py)],['fn',CK_R.fn]],
+ sql:[['com',CK_R.dash],['com',CK_R.cc],['str',CK_R.sq],['str',CK_R.dq],['num',CK_R.num],['kw',ckKw(CK_KW.sql,'i')],['fn',CK_R.fn]],
+ sh:[['com',CK_R.hash],['str',CK_R.dq],['str',CK_R.sq],['num',CK_R.num],['kw',ckKw(CK_KW.sh)]],
+ json:[['attr',/"(?:\\.|[^"\\\n])*"(?=\s*:)/],['str',CK_R.dq],['num',/-?\b\d[\d.eE+-]*\b/],['kw',/\b(?:true|false|null)\b/]],
+ css:[['com',CK_R.cc],['str',CK_R.dq],['str',CK_R.sq],['kw',/@[\w-]+/],['attr',/[a-z-]+(?=\s*:(?!:)[^;{}]*;)/],['num',/#[\da-fA-F]{3,8}\b|\b\d[\w.%]*/]],
+ html:[['com',/<!--[\s\S]*?(?:-->|$)/],['tag',/<\/?[A-Za-z][\w-]*|\/?>/],['str',CK_R.dq],['str',CK_R.sq],['attr',/[\w:-]+(?==)/]]};
+CK_SET.ts=CK_SET.js;CK_SET.c=CK_SET.cpp;
+const ckCache={};
+function lexer(lang){
+ if(ckCache[lang]!==undefined)return ckCache[lang];
+ const set=CK_SET[lang];
+ return ckCache[lang]=set?{re:new RegExp(set.map(r=>'('+r[1].source+')').join('|'),set.some(r=>r[1].flags.includes('i'))?'gi':'g'),cls:set.map(r=>r[0])}:null;
+}
+function codePaint(ed){
+ if(!HL)return;
+ const rs={};CK_NAMES.forEach(k=>rs[k]=[]);
+ if(ed&&ed.isConnected)for(const w of ed.querySelectorAll('div[data-code]')){
+  const c=w.querySelector('code'),lx=c&&lexer(w.getAttribute('data-code'));if(!lx)continue;
+  const nodes=[];let text='';
+  const walk=n=>{for(const k of n.childNodes){if(k.nodeType===3){nodes.push([k,text.length]);text+=k.data}else if(k.nodeName!=='BR')walk(k)}};walk(c);
+  if(!nodes.length)continue;
+  const at=p=>{let i=nodes.length-1;while(i>0&&nodes[i][1]>p)i--;return[nodes[i][0],Math.max(0,p-nodes[i][1])]};
+  const re=lx.re;re.lastIndex=0;let m;
+  while(m=re.exec(text)){
+   if(!m[0]){re.lastIndex++;continue}
+   const g=m.findIndex((v,i)=>i&&v!=null),A=at(m.index),Z=at(m.index+m[0].length),r=document.createRange();
+   r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);rs[lx.cls[g-1]].push(r)}}
+ for(const k of CK_NAMES)hlSet('ck-'+k,rs[k]);
+}
+
+// ----- timers (`timer "X"): a live countdown in the note -----
+// X is HH:MM, HH:MM:SS (a time of day, the next time the clock shows it) or DDth HH:MM (that day of the month, this month or the next). Tried in that order, all 24-hour.
+// The timer is kept in the note as <span data-t="the moment, in ms">label</span>; the countdown is drawn from data-c by CSS and is never saved. It is highlighted blue while it runs and turns red at 0.
+function parseTimer(x){
+ x=String(x).trim();
+ const now=new Date(),p=v=>String(v).padStart(2,'0'),day=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+ let m=/^(\d{1,2}):(\d{2})$/.exec(x)||/^(\d{1,2}):(\d{2}):(\d{2})$/.exec(x),at=null,label='';
+ if(m){
+  const H=+m[1],M=+m[2],S=m[3]!=null?+m[3]:0;if(H>23||M>59||S>59)return null;
+  at=new Date(now.getFullYear(),now.getMonth(),now.getDate(),H,M,S);if(at<=now)at.setDate(at.getDate()+1);
+  label=(at.toDateString()!==now.toDateString()?day(at)+' ':'')+p(H)+':'+p(M)+(m[3]!=null?':'+p(S):'')}
+ else if(m=/^(\d{1,2})(?:st|nd|rd|th)?\s+(\d{1,2}):(\d{2})$/i.exec(x)){
+  const D=+m[1],H=+m[2],M=+m[3];if(D<1||D>31||H>23||M>59)return null;
+  for(let k=0;k<14&&!at;k++){const d=new Date(now.getFullYear(),now.getMonth()+k,D,H,M);if(d.getDate()===D&&d>now)at=d}
+  if(!at)return null;label=day(at)+' '+p(H)+':'+p(M)}
+ else return null;
+ return{at:at.getTime(),label:'\u23f1\ufe0e '+label};
+}
+const tmFmt=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),p=v=>String(v).padStart(2,'0');return(d?d+'d ':'')+p(Math.floor(s%86400/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60)};
+function timersTick(){
+ for(const el of document.querySelectorAll('#nt [data-t]')){
+  const left=+el.getAttribute('data-t')-Date.now();
+  if(left<=0){if(!el.hasAttribute('data-d'))el.setAttribute('data-d','1');if(el.getAttribute('data-c')!=='Time\u2019s up')el.setAttribute('data-c','Time\u2019s up')}
+  else{const c=tmFmt(left);if(el.getAttribute('data-c')!==c)el.setAttribute('data-c',c);if(el.hasAttribute('data-d'))el.removeAttribute('data-d')}}
+}
+setInterval(()=>{if(document.body.dataset.app==='notes')timersTick()},1000);
+function cmdTimer(ed,t0){
+ wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name==='timer'&&x.abs===t0.abs);if(!t)return;
+ const tm=parseTimer(t.arg);if(!tm)return;
+ const b=sc.real[t.k],A=domPos(b,t.s),Z=domPos(b,t.e),r=document.createRange();
+ r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);r.deleteContents();
+ const sp=document.createElement('span');sp.setAttribute('data-t',tm.at);sp.setAttribute('contenteditable','false');sp.textContent=tm.label;
+ const gap=document.createTextNode(' ');r.insertNode(gap);r.insertNode(sp);
+ putCaret(gap,1);cmdDone(ed,true);timersTick();
+}
+
+// ----- tables (`table): Notion-style. Hover a table to add a column or row (the + bars on the right and below, the corner adds both),
+// drag a column's right edge to change its width, drag a row's bottom edge to change its height, and use the dotted handles above a column / beside a row to insert or delete. Tab moves to the next cell (a new row after the last).
+// Saved as <div data-tbl><table><colgroup><col data-w="px">...<tbody><tr data-h="px"><td>...; the controls are an overlay that is never part of the note.
+const TBL_W=150;
+function tblApply(t){
+ let sum=0;
+ t.querySelectorAll('col').forEach(c=>{const w=+c.getAttribute('data-w')||TBL_W;c.style.width=w+'px';sum+=w});
+ t.style.width=sum+'px';
+ for(const r of t.rows){const h=+r.getAttribute('data-h');r.style.height=h>0?h+'px':''}
+}
+function tblNew(rows=3,cols=3){
+ const w=document.createElement('div');w.setAttribute('data-tbl','');
+ w.innerHTML='<table><colgroup>'+`<col data-w="${TBL_W}">`.repeat(cols)+'</colgroup><tbody>'+('<tr>'+'<td><br></td>'.repeat(cols)+'</tr>').repeat(rows)+'</tbody></table>';
+ tblApply(w.querySelector('table'));return w;
+}
+function tblCaret(cell,end){
+ const ed=$('#nt');ed.focus({preventScroll:true});
+ const s=getSelection(),r=document.createRange();
+ if(end){const tw=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);let n,last=null;while(n=tw.nextNode())last=n;if(last){r.setStart(last,last.data.length);r.collapse(true)}else{r.setStart(cell,0);r.collapse(true)}}
+ else{r.setStart(cell,0);r.collapse(true)}
+ s.removeAllRanges();s.addRange(r);
+}
+function tblAddCol(t,at){
+ const cg=t.querySelector('colgroup'),c=document.createElement('col');c.setAttribute('data-w',TBL_W);cg.insertBefore(c,cg.children[at]||null);
+ for(const r of t.rows){const td=document.createElement('td');td.innerHTML='<br>';r.insertBefore(td,r.cells[at]||null)}
+ tblApply(t);
+}
+function tblAddRow(t,at){
+ const r=document.createElement('tr');r.innerHTML='<td><br></td>'.repeat(t.rows[0].cells.length);
+ const ref=t.rows[at];if(ref)ref.before(r);else t.tBodies[0].append(r);
+ tblApply(t);return r;
+}
+function tblDel(t,isCol,i){
+ const w=t.closest('div[data-tbl]');
+ if((isCol?t.rows[0].cells.length:t.rows.length)<=1){w.remove();TC.t=null;ntTail($('#nt'));return}
+ if(isCol){t.querySelectorAll('col')[i].remove();for(const r of t.rows)r.cells[i].remove()}else t.rows[i].remove();
+ tblApply(t);
+}
+function tblTabKey(e){
+ if(e.ctrlKey||e.metaKey||e.altKey)return false;
+ const s=getSelection();if(!s.rangeCount)return false;
+ const n=s.anchorNode,el=n&&(n.nodeType===1?n:n.parentElement),td=el&&el.closest&&el.closest('td');
+ if(!td||!$('#nt').contains(td))return false;
+ e.preventDefault();
+ const t=td.closest('table'),cells=[...t.querySelectorAll('td')],i=cells.indexOf(td);
+ let to=cells[i+(e.shiftKey?-1:1)];
+ if(!to&&!e.shiftKey){to=tblAddRow(t,t.rows.length).cells[0];saveNote()}
+ if(to)tblCaret(to,true);
+ return true;
+}
+// the overlay
+const TC={el:null,t:null,hide:0,menu:null,drag:false};
+const tcTable=n=>{const e=n&&(n.nodeType===1?n:n.parentElement),w=e&&e.closest&&e.closest('div[data-tbl]'),ed=$('#nt');return w&&ed&&ed.contains(w)?w.querySelector('table'):null};
+function tcMenuClose(){if(TC.menu){TC.menu.remove();TC.menu=null}}
+function tcHide(){TC.t=null;if(TC.el)TC.el.hidden=true;tcMenuClose()}
+let tcRaf=0;
+function tcPlace(){if(TC.t&&!tcRaf)tcRaf=requestAnimationFrame(()=>{tcRaf=0;tcRender()})}
+function tcRender(){
+ if(!TC.el){
+  TC.el=make('div','ntc');
+  TC.el.addEventListener('click',tcClick);TC.el.addEventListener('pointerdown',tcDown);
+  TC.el.addEventListener('mouseenter',()=>{clearTimeout(TC.hide);TC.hide=0});
+ }
+ const t=TC.t,ed=$('#nt');
+ if(!t||!t.isConnected||!ed||document.body.dataset.app!=='notes'||TC.drag){if(!TC.drag)TC.el.hidden=true;return}
+ const er=ed.getBoundingClientRect(),tr=t.getBoundingClientRect();
+ if(tr.bottom<er.top+8||tr.top>er.bottom-8){TC.el.hidden=true;return}
+ const cols=[...t.rows[0].cells].map(c=>c.getBoundingClientRect()),rows=[...t.rows].map(r=>r.getBoundingClientRect()),px=v=>Math.round(v)+'px';
+ let h=`<button type="button" class="tc tc-ac" data-a="ac" aria-label="Add column" title="Add column" style="left:${px(tr.right+6)};top:${px(tr.top)};height:${px(tr.height)}"></button>`
+  +`<button type="button" class="tc tc-ar" data-a="ar" aria-label="Add row" title="Add row" style="left:${px(tr.left)};top:${px(tr.bottom+6)};width:${px(tr.width)}"></button>`
+  +`<button type="button" class="tc tc-ab" data-a="ab" aria-label="Add column and row" title="Add column and row" style="left:${px(tr.right+6)};top:${px(tr.bottom+6)}"></button>`;
+ cols.forEach((c,i)=>{h+=`<i class="tc tc-cr" data-a="cr" data-i="${i}" title="Drag to change the width" style="left:${px(c.right-5)};top:${px(tr.top)};height:${px(tr.height)}"></i>`
+  +`<button type="button" class="tc tc-cg" data-a="cg" data-i="${i}" aria-label="Column ${i+1} options" title="Column options" style="left:${px((c.left+c.right)/2-15)};top:${px(tr.top-17)}"></button>`});
+ rows.forEach((r,i)=>{h+=`<i class="tc tc-rr" data-a="rr" data-i="${i}" title="Drag to change the height" style="left:${px(tr.left)};top:${px(r.bottom-5)};width:${px(tr.width)}"></i>`
+  +`<button type="button" class="tc tc-rg" data-a="rg" data-i="${i}" aria-label="Row ${i+1} options" title="Row options" style="left:${px(tr.left-17)};top:${px((r.top+r.bottom)/2-15)}"></button>`});
+ TC.el.innerHTML=h;TC.el.hidden=false;
+}
+function tcAfter(t,cell){tblApply(t);saveNote();if(cell)tblCaret(cell);tcPlace()}
+function tcClick(e){
+ const b=e.target.closest('button[data-a]'),t=TC.t;if(!b||!t)return;
+ const a=b.dataset.a,i=+b.dataset.i;
+ if(a==='ac'){tblAddCol(t,t.rows[0].cells.length);tcAfter(t)}
+ else if(a==='ar'){tcAfter(t,tblAddRow(t,t.rows.length).cells[0])}
+ else if(a==='ab'){tblAddCol(t,t.rows[0].cells.length);tcAfter(t,tblAddRow(t,t.rows.length).cells[0])}
+ else if(a==='cg'||a==='rg')tcMenu(b,a==='cg',i);
+}
+function tcMenu(btn,isCol,i){
+ tcMenuClose();const t=TC.t,m=make('div','ncm tcm');TC.menu=m;
+ const act=isCol?[['Insert left',()=>tblAddCol(t,i)],['Insert right',()=>tblAddCol(t,i+1)],['Delete column',()=>tblDel(t,true,i)]]:[['Insert above',()=>tblAddRow(t,i)],['Insert below',()=>tblAddRow(t,i+1)],['Delete row',()=>tblDel(t,false,i)]];
+ m.innerHTML=act.map(([n],k)=>`<button type="button" data-k="${k}"${/Delete/.test(n)?' class="del"':''}><b>${n}</b></button>`).join('');
+ const r=btn.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+4,innerHeight-m.offsetHeight-8)+'px';
+ m.addEventListener('mousedown',e=>e.preventDefault());
+ m.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;act[+b.dataset.k][1]();tcMenuClose();saveNote();tcPlace()});
+ const away=e=>{if(!m.contains(e.target)){tcMenuClose();removeEventListener('pointerdown',away,true)}};setTimeout(()=>addEventListener('pointerdown',away,true));
+}
+// dragging an edge
+function tcDown(e){
+ const h=e.target.closest('i[data-a]');if(!h||e.button>0||!TC.t)return;
+ e.preventDefault();
+ const t=TC.t,i=+h.dataset.i,col=h.dataset.a==='cr',x0=e.clientX,y0=e.clientY,cell=col?t.rows[0].cells[i]:t.rows[i],box=cell.getBoundingClientRect(),start=col?box.width:box.height,pos=col?parseFloat(h.style.left):parseFloat(h.style.top);
+ TC.drag=true;h.classList.add('drag');try{h.setPointerCapture(e.pointerId)}catch(_){}
+ const mv=ev=>{
+  if(col){const w=Math.max(40,Math.min(1200,Math.round(start+ev.clientX-x0)));t.querySelectorAll('col')[i].setAttribute('data-w',w);h.style.left=pos+(w-start)+'px'}
+  else{const v=Math.max(28,Math.min(1200,Math.round(start+ev.clientY-y0)));t.rows[i].setAttribute('data-h',v);h.style.top=pos+(v-start)+'px'}
+  tblApply(t)};
+ const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);TC.drag=false;saveNote();tcRender()};
+ h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
+}
+// which table the controls belong to: the one under the pointer, or the one the cursor is in (phones have no hover)
+document.addEventListener('mousemove',e=>{
+ if(document.body.dataset.app!=='notes'||TC.drag)return;
+ const t=tcTable(e.target);
+ if(t){clearTimeout(TC.hide);TC.hide=0;if(TC.t!==t){TC.t=t;tcPlace()}}
+ else if(e.target.closest&&e.target.closest('.ntc,.tcm')){clearTimeout(TC.hide);TC.hide=0}
+ else if(TC.t&&!TC.hide)TC.hide=setTimeout(()=>{TC.hide=0;if(TC.drag||TC.menu)return;const a=getSelection().anchorNode;if(!tcTable(a)){TC.t=null;tcRender()}},450);
+});
+function tcSel(ed){
+ const t=tcTable(getSelection().anchorNode);
+ if(t){if(TC.t!==t){TC.t=t}tcPlace()}
+ else if(TC.t&&matchMedia('(hover:none)').matches){TC.t=null;tcRender()}
+}
+addEventListener('scroll',tcPlace,true);addEventListener('resize',tcPlace);
+// makes sure there is always an ordinary line above and below a code block or table, so you can type next to it
+function ntTail(ed){
+ if(!ed)return;
+ const obj=n=>n&&n.nodeType===1&&n.nodeName==='DIV'&&(n.hasAttribute('data-code')||n.hasAttribute('data-tbl')),line=()=>{const d=document.createElement('div');d.innerHTML='<br>';return d};
+ if(obj(ed.lastChild))ed.append(line());
+ if(obj(ed.firstChild))ed.prepend(line());
+}
+// after a note is put on the screen: draw the headers of the code blocks, size the tables, start the timers
+function ntDecorate(ed){
+ ed.querySelectorAll('div[data-code]').forEach(codeBuild);
+ ed.querySelectorAll('div[data-tbl] table').forEach(tblApply);
+ ntTail(ed);timersTick();
+}
+function ntSet(ed,n){ed.innerHTML=htmlFor(n);ed.toggleAttribute('data-empty',!n.body);ntDecorate(ed)}
