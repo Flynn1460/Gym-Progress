@@ -1,7 +1,7 @@
 'use strict';
 let nid=null,nq='';
 const ak=id=>altKey(ALT_DEFS.find(d=>d.id===id));
-const liveN=()=>N.filter(n=>!n.x).sort((a,b)=>b.u-a.u),title=n=>n.body.trim().split('\n')[0]||'New note';
+const liveN=()=>N.filter(n=>!n.x&&!String(n.id).startsWith('cfg-')).sort((a,b)=>b.u-a.u),title=n=>n.body.trim().split('\n')[0]||'New note';
 const NSK='liftlog.noteseen.v1';let NS={};try{NS=JSON.parse(localStorage.getItem(NSK))||{}}catch(e){}
 function noteSeen(id,force){if(!id)return;const t=Date.now();if(!force&&t-(NS[id]||0)<15e3)return;NS[id]=t;try{localStorage.setItem(NSK,JSON.stringify(NS))}catch(e){}}
 function noteAgo(ts){
@@ -91,7 +91,7 @@ function paintNotes(){
 }
 function noteAct(kind,r,id){
  const n=N.find(x=>x.id===nid),old=nid,drop=m=>{m.x=1;m.u=Date.now();dirty=true};
- if(kind==='new'){if(n&&!n.body.trim())drop(n);const m=noText({body:''});m.u=Date.now();N.push(m);nid=m.id}
+ if(kind==='new'){if(n&&!n.body.trim())drop(n);const m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),body:'',u:Date.now()};N.push(m);nid=m.id}
  else if(kind==='open')nid=id;
  else if(kind==='back'){if(!n)return;if(!n.body.trim())drop(n);nid=null}
  else if(kind==='del'){if(!n||!confirm('Delete this note?'))return;drop(n);toast('Note deleted');nid=null}
@@ -224,7 +224,8 @@ const CMD_DEFS=[
  {n:'version-change',d:'Set the app version: version-change "1.2"',fill:'version-change ""',back:1}];
 const CMD_NAMES=CMD_DEFS.map(d=>d.n);
 const WKO_ISSUE='\u26a0 wko-upload: ',WKO_WARN='\u26a0 wko-upload (warning): ',isIssue=t=>t.startsWith(WKO_ISSUE)||t.startsWith(WKO_WARN);
-const WKO_RX=/^`wko-upload\s*\*\*([\s\S]*?)\*\*/i;
+const ccRx=()=>cmdChar().replace(/[\\^$.*+?()[\]{}|\/]/g,'\\$&');
+const wkoRx=()=>new RegExp('^'+ccRx()+'wko-upload\\s*\\*\\*([\\s\\S]*?)\\*\\*','i');
 const CMD={ok:false,text:'',plan:null,res:null,busy:false};
 let wkoT=0;
 const wkoSoon=()=>{clearTimeout(wkoT);wkoT=setTimeout(wkoCheck,500)};
@@ -248,20 +249,30 @@ function wrapLoose(ed){
   if(!run){if(n.nodeType===3&&!n.data.trim()){n.remove();continue}run=document.createElement('div');n.before(run)}
   run.append(n)}
 }
+const CELL_CMDS=['timer','wko-backups','version-change'];
+function cellLines(td){
+ const out=[];let run=null;
+ for(const n of td.childNodes){
+  if(n.nodeName==='BR'){run=null;continue}
+  if(n.nodeType===1&&BLK.has(n.nodeName)){run=null;out.push({nodes:[n],t:tx(n,true),cell:td})}
+  else{if(!run){run={nodes:[],t:'',cell:td};out.push(run)}run.nodes.push(n);run.t+=tx(n,true)}}
+ out.forEach(b=>b.t=b.t.replace(/\n$/,''));return out;
+}
 function cmdScan(ed){
- const all=blocks(ed),real=all.filter(b=>!isIssue(b.t)),issues=all.filter(b=>isIssue(b.t));
+ const all=blocks(ed).flatMap(b=>b.obj==='tbl'?[b,...[...b.nodes[0].querySelectorAll('td')].flatMap(cellLines)]:[b]),real=all.filter(b=>!isIssue(b.t)),issues=all.filter(b=>isIssue(b.t));
  const starts=[];let c=0;real.forEach(b=>{starts.push(c);c+=b.t.length+1});
  const T=real.map(b=>b.t).join('\n'),at=i=>{let k=0;while(k<real.length-1&&i>=starts[k+1])k++;return k};
  let car=null;const sel=getSelection();
  if(sel.rangeCount&&sel.isCollapsed&&ed.contains(sel.anchorNode)){
-  const k=real.findIndex(b=>b.nodes.some(n=>n===sel.anchorNode||n.contains(sel.anchorNode)));
+  const holds=b=>b.nodes.some(n=>n===sel.anchorNode||n.contains(sel.anchorNode));
+  let k=real.findIndex(b=>b.cell&&holds(b));if(k<0)k=real.findIndex(holds);
   if(k>=0){const r=document.createRange();r.setStartBefore(real[k].nodes[0]);r.setEnd(sel.anchorNode,sel.anchorOffset);car={k,off:r.toString().length}}}
  const toks=[];
- real.forEach((b,k)=>{const rx=/(^|\s)(`([a-z-]*))(?=$|\s|\*)/gi;let m;
-  while(m=rx.exec(b.t)){const s0=m.index+m[1].length;toks.push({k,s:s0,e:s0+m[2].length,name:m[3].toLowerCase(),abs:starts[k]+s0})}});
+ real.forEach((b,k)=>{const rx=new RegExp('(^|\\s)('+ccRx()+'([a-z-]*))(?=$|\\s|\\*)','gi');let m;
+  while(m=rx.exec(b.t)){const s0=m.index+m[1].length;if(b.cell&&!CELL_CMDS.some(n=>n.startsWith(m[3].toLowerCase())))continue;toks.push({k,s:s0,e:s0+m[2].length,name:m[3].toLowerCase(),abs:starts[k]+s0})}});
  let wko=null;const wt=toks.find(t=>t.name==='wko-upload');
  if(wt){
-  const m=WKO_RX.exec(T.slice(wt.abs)),z=m?wt.abs+m[0].length:T.length;
+  const m=wkoRx().exec(T.slice(wt.abs)),z=m?wt.abs+m[0].length:T.length;
   wko={a:wt.abs,z,closed:!!m,inner:m?m[1]:'',from:wt.k,to:at(Math.max(wt.abs,z-1)),tok:wt,text:T.slice(wt.abs,z),
    dataLine:m?T.slice(0,wt.abs+m[0].indexOf('**')+2).split('\n').length-1:0}}
  const free=toks.filter(t=>!(wko&&t!==wko.tok&&t.abs>=wko.a&&t.abs<wko.z));
@@ -289,7 +300,7 @@ function cmdPaint(ed){
  const cat=new Map(),rng={cmd:[],ok:[]};
  for(const g of seg)for(let k=g.k0;k<=g.k1;k++){
   const b=sc.real[k],o0=k===g.k0?g.o0:0,o1=k===g.k1?g.o1:b.t.length;
-  if(g.k1>g.k0&&b.t.slice(0,o0).trim()===''&&b.t.slice(o1).trim()==='')cat.set(b,g.c);else if(o1>o0)rng[g.c].push([b,o0,o1])}
+  if(!b.cell&&g.k1>g.k0&&b.t.slice(0,o0).trim()===''&&b.t.slice(o1).trim()==='')cat.set(b,g.c);else if(o1>o0)rng[g.c].push([b,o0,o1])}
  sc.all.forEach(b=>{if(b.t.startsWith(WKO_ISSUE))cat.set(b,'err');else if(b.t.startsWith(WKO_WARN))cat.set(b,'warn')});
  sc.all.forEach((b,i)=>{
   const c=cat.get(b),cls=c?`cx cx-${c}${cat.get(sc.all[i-1])!==c?' cx-s':''}${cat.get(sc.all[i+1])!==c?' cx-e':''}`:'';
@@ -445,28 +456,29 @@ const CM={el:null,items:[],sel:0,typed:null,len:0};
 // where the cursor is, if it sits right after a ` (and the letters typed after it) at the start of a line or after a space, outside the `wko-upload data
 function cmCtx(ed){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed||!ed.contains(s.anchorNode)||s.anchorNode.nodeType!==3)return null;
- const m=/(^|\s)`([a-z-]*)$/i.exec(s.anchorNode.data.slice(0,s.anchorOffset));if(!m)return null;
+ const m=new RegExp('(^|\\s)'+ccRx()+'([a-z-]*)$','i').exec(s.anchorNode.data.slice(0,s.anchorOffset));if(!m)return null;
  const sc=cmdScan(ed);
  if(sc.wko&&sc.car){const abs=sc.starts[sc.car.k]+sc.car.off,at=abs-m[2].length-1;if(at>sc.wko.a&&abs<=sc.wko.z)return null}
- return{typed:m[2].toLowerCase(),len:m[2].length+1};
+ return{typed:m[2].toLowerCase(),len:m[2].length+1,cell:!!s.anchorNode.parentElement.closest('td')};
 }
 function cmHide(){if(CM.el)CM.el.hidden=true;CM.typed=null}
 function cmUpdate(ed){
- const c=ed&&ed.isConnected&&document.activeElement===ed?cmCtx(ed):null,items=c?CMD_DEFS.filter(d=>d.n.startsWith(c.typed)):[];
+ const c=ed&&ed.isConnected&&document.activeElement===ed?cmCtx(ed):null,items=c?CMD_DEFS.filter(d=>d.n.startsWith(c.typed)&&(!c.cell||CELL_CMDS.includes(d.n))):[];
  if(!items.length){cmHide();return}
  if(c.typed!==CM.typed)CM.sel=0;
  CM.items=items;CM.typed=c.typed;CM.len=c.len;CM.sel=Math.min(CM.sel,items.length-1);
  if(!CM.el){CM.el=make('div','ncm');CM.el.setAttribute('role','listbox');CM.el.setAttribute('aria-label','Commands');
   CM.el.addEventListener('mousedown',e=>{e.preventDefault();const b=e.target.closest('[data-i]');if(b)cmPick(+b.dataset.i)});
   CM.el.addEventListener('mousemove',e=>{const b=e.target.closest('[data-i]');if(b&&+b.dataset.i!==CM.sel){CM.sel=+b.dataset.i;cmMark()}})}
- CM.el.innerHTML=items.map((d,i)=>`<button type="button" role="option" tabindex="-1" data-i="${i}" aria-selected="${i===CM.sel}" class="${i===CM.sel?'on':''}"><b>\`${d.n}</b><span>${esc(d.d)}</span></button>`).join('');
+ CM.el.innerHTML=items.map((d,i)=>`<button type="button" role="option" tabindex="-1" data-i="${i}" aria-selected="${i===CM.sel}" class="${i===CM.sel?'on':''}"><b>${esc(cmdChar())}${d.n}</b><span>${esc(d.d)}</span></button>`).join('');
  CM.el.hidden=false;
  // under the cursor (above it when there is no room below)
  const s=getSelection(),r=s.getRangeAt(0).cloneRange();r.collapse(true);
  let q=r.getClientRects()[0];if(!q){const b=caretBlock(ed)||s.anchorNode.parentElement;q=b.getBoundingClientRect()}
  const w=CM.el.offsetWidth,h=CM.el.offsetHeight;
  CM.el.style.left=Math.max(8,Math.min(q.left,innerWidth-w-8))+'px';
- CM.el.style.top=Math.max(8,q.bottom+h+12>innerHeight?q.top-h-6:q.bottom+6)+'px';
+ const vv=window.visualViewport,floor=vv?vv.offsetTop+vv.height:innerHeight;
+ CM.el.style.top=Math.max(8,q.bottom+h+12>floor?q.top-h-6:q.bottom+6)+'px';
 }
 function cmMark(){if(!CM.el)return;[...CM.el.children].forEach((b,i)=>{b.classList.toggle('on',i===CM.sel);b.setAttribute('aria-selected',i===CM.sel)});const on=CM.el.children[CM.sel];if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest'})}
 function cmKey(e){
@@ -481,7 +493,7 @@ function cmPick(i){
  const s=getSelection(),a=s.anchorNode,o=s.anchorOffset;
  if(!a||a.nodeType!==3||o<n)return;
  const r=document.createRange();r.setStart(a,o-n);r.setEnd(a,o);s.removeAllRanges();s.addRange(r);
- document.execCommand('insertText',false,'`'+(d.fill||d.n));
+ document.execCommand('insertText',false,cmdChar()+(d.fill||d.n));
  if(d.fill){for(let k=0;k<d.back;k++)getSelection().modify('move','backward','character');saveNote();cmdPaint(ed);wkoSoon();return}
  saveNote();cmdPaint(ed);
  cmdEnter(ed); // a command with nothing to fill in: run it
@@ -598,7 +610,7 @@ function codePaint(ed){
 
 // ----- timers (`timer "X"): a live countdown in the note -----
 // X is HH:MM, HH:MM:SS (a time of day, the next time the clock shows it) or DDth HH:MM (that day of the month, this month or the next). Tried in that order, all 24-hour.
-// The timer is kept in the note as <span data-t="the moment, in ms">label</span>; the countdown is drawn from data-c by CSS and is never saved. It is highlighted blue while it runs and turns red at 0.
+// The timer is kept in the note as <span data-t="the moment, in ms">label</span>; the countdown is drawn from data-c by CSS and is never saved. It is highlighted blue while it runs, and turns green and reads Complete at 0.
 function parseTimer(x){
  x=String(x).trim();
  const now=new Date(),p=v=>String(v).padStart(2,'0'),day=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
@@ -618,7 +630,7 @@ const tmFmt=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),p=v=>String(v
 function timersTick(){
  for(const el of document.querySelectorAll('#nt [data-t]')){
   const left=+el.getAttribute('data-t')-Date.now();
-  if(left<=0){if(!el.hasAttribute('data-d'))el.setAttribute('data-d','1');if(el.getAttribute('data-c')!=='Time\u2019s up')el.setAttribute('data-c','Time\u2019s up')}
+  if(left<=0){if(!el.hasAttribute('data-d'))el.setAttribute('data-d','1');if(el.getAttribute('data-c')!=='Complete')el.setAttribute('data-c','Complete')}
   else{const c=tmFmt(left);if(el.getAttribute('data-c')!==c)el.setAttribute('data-c',c);if(el.hasAttribute('data-d'))el.removeAttribute('data-d')}}
 }
 setInterval(()=>{if(document.body.dataset.app==='notes')timersTick()},1000);
@@ -636,6 +648,8 @@ function cmdTimer(ed,t0){
 // drag a column's right edge to change its width, drag a row's bottom edge to change its height, and use the dotted handles above a column / beside a row to insert or delete. Tab moves to the next cell (a new row after the last).
 // Saved as <div data-tbl><table><colgroup><col data-w="px">...<tbody><tr data-h="px"><td>...; the controls are an overlay that is never part of the note.
 const TBL_W=150;
+const touchOnly=()=>matchMedia('(hover:none)').matches;
+const tblColW=()=>{const ed=$('#nt');return innerWidth<=600&&ed?Math.max(90,Math.min(TBL_W,Math.floor((ed.clientWidth-44)/3))):TBL_W};
 function tblApply(t){
  let sum=0;
  t.querySelectorAll('col').forEach(c=>{const w=+c.getAttribute('data-w')||TBL_W;c.style.width=w+'px';sum+=w});
@@ -644,7 +658,7 @@ function tblApply(t){
 }
 function tblNew(rows=3,cols=3){
  const w=document.createElement('div');w.setAttribute('data-tbl','');
- w.innerHTML='<table><colgroup>'+`<col data-w="${TBL_W}">`.repeat(cols)+'</colgroup><tbody>'+('<tr>'+'<td><br></td>'.repeat(cols)+'</tr>').repeat(rows)+'</tbody></table>';
+ w.innerHTML='<table><colgroup>'+`<col data-w="${tblColW()}">`.repeat(cols)+'</colgroup><tbody>'+('<tr>'+'<td><br></td>'.repeat(cols)+'</tr>').repeat(rows)+'</tbody></table>';
  tblApply(w.querySelector('table'));return w;
 }
 function tblCaret(cell,end){
@@ -655,7 +669,7 @@ function tblCaret(cell,end){
  s.removeAllRanges();s.addRange(r);
 }
 function tblAddCol(t,at){
- const cg=t.querySelector('colgroup'),c=document.createElement('col');c.setAttribute('data-w',TBL_W);cg.insertBefore(c,cg.children[at]||null);
+ const cg=t.querySelector('colgroup'),c=document.createElement('col');c.setAttribute('data-w',tblColW());cg.insertBefore(c,cg.children[at]||null);
  for(const r of t.rows){const td=document.createElement('td');td.innerHTML='<br>';r.insertBefore(td,r.cells[at]||null)}
  tblApply(t);
 }
@@ -683,31 +697,54 @@ function tblTabKey(e){
  return true;
 }
 // the overlay
-const TC={el:null,t:null,hide:0,menu:null,drag:false};
+const TC={el:null,t:null,pt:null,html:'',menu:null,drag:false};
 const tcTable=n=>{const e=n&&(n.nodeType===1?n:n.parentElement),w=e&&e.closest&&e.closest('div[data-tbl]'),ed=$('#nt');return w&&ed&&ed.contains(w)?w.querySelector('table'):null};
-function tcMenuClose(){if(TC.menu){TC.menu.remove();TC.menu=null}}
-function tcHide(){TC.t=null;if(TC.el)TC.el.hidden=true;tcMenuClose()}
+function tcMenuClose(){if(TC.menu){TC.menu.remove();TC.menu=null;tcPlace()}}
+function tcHide(){TC.t=null;TC.pt=null;if(TC.el)TC.el.hidden=true;tcMenuClose()}
 let tcRaf=0;
 function tcPlace(){if(TC.t&&!tcRaf)tcRaf=requestAnimationFrame(()=>{tcRaf=0;tcRender()})}
 function tcRender(){
  if(!TC.el){
   TC.el=make('div','ntc');
   TC.el.addEventListener('click',tcClick);TC.el.addEventListener('pointerdown',tcDown);
-  TC.el.addEventListener('mouseenter',()=>{clearTimeout(TC.hide);TC.hide=0});
+  TC.el.addEventListener('mousedown',e=>e.preventDefault());
  }
+ if(TC.menu||TC.drag)return;
  const t=TC.t,ed=$('#nt');
- if(!t||!t.isConnected||!ed||document.body.dataset.app!=='notes'||TC.drag){if(!TC.drag)TC.el.hidden=true;return}
+ if(!t||!t.isConnected||!ed||document.body.dataset.app!=='notes'){TC.el.hidden=true;return}
  const er=ed.getBoundingClientRect(),tr=t.getBoundingClientRect();
  if(tr.bottom<er.top+8||tr.top>er.bottom-8){TC.el.hidden=true;return}
  const cols=[...t.rows[0].cells].map(c=>c.getBoundingClientRect()),rows=[...t.rows].map(r=>r.getBoundingClientRect()),px=v=>Math.round(v)+'px';
- let h=`<button type="button" class="tc tc-ac" data-a="ac" aria-label="Add column" title="Add column" style="left:${px(tr.right+6)};top:${px(tr.top)};height:${px(tr.height)}"></button>`
-  +`<button type="button" class="tc tc-ar" data-a="ar" aria-label="Add row" title="Add row" style="left:${px(tr.left)};top:${px(tr.bottom+6)};width:${px(tr.width)}"></button>`
-  +`<button type="button" class="tc tc-ab" data-a="ab" aria-label="Add column and row" title="Add column and row" style="left:${px(tr.right+6)};top:${px(tr.bottom+6)}"></button>`;
- cols.forEach((c,i)=>{h+=`<i class="tc tc-cr" data-a="cr" data-i="${i}" title="Drag to change the width" style="left:${px(c.right-5)};top:${px(tr.top)};height:${px(tr.height)}"></i>`
-  +`<button type="button" class="tc tc-cg" data-a="cg" data-i="${i}" aria-label="Column ${i+1} options" title="Column options" style="left:${px((c.left+c.right)/2-15)};top:${px(tr.top-17)}"></button>`});
- rows.forEach((r,i)=>{h+=`<i class="tc tc-rr" data-a="rr" data-i="${i}" title="Drag to change the height" style="left:${px(tr.left)};top:${px(r.bottom-5)};width:${px(tr.width)}"></i>`
-  +`<button type="button" class="tc tc-rg" data-a="rg" data-i="${i}" aria-label="Row ${i+1} options" title="Row options" style="left:${px(tr.left-17)};top:${px((r.top+r.bottom)/2-15)}"></button>`});
- TC.el.innerHTML=h;TC.el.hidden=false;
+ const nC=cols.length,nR=rows.length,inX=x=>x>=er.left-2&&x<=er.right+2,inY=y=>y>=er.top-18&&y<=er.bottom;
+ let show;
+ if(touchOnly()){
+  const a=getSelection().anchorNode,e=a&&(a.nodeType===1?a:a.parentElement),td=e&&e.closest('td');
+  if(!td||!t.contains(td)){TC.el.hidden=true;return}
+  const ci=td.cellIndex,ri=td.parentElement.rowIndex,lc=ci===nC-1,lr=ri===nR-1;
+  show={ac:lc,ar:lr,ab:lc&&lr,cr:i=>i===ci,cg:i=>i===ci,rr:i=>i===ri,rg:i=>i===ri};
+ }else{
+  if(!TC.pt){TC.el.hidden=true;return}
+  const{x,y}=TC.pt,across=x>=tr.left&&x<=tr.right,down=y>=tr.top&&y<=tr.bottom;
+  const right=x>=tr.right-6&&x<=tr.right+28,below=y>=tr.bottom-6&&y<=tr.bottom+28;
+  show={ac:right&&down,ar:below&&across,ab:right&&below,
+   cr:i=>down&&Math.abs(x-cols[i].right)<=6,
+   cg:i=>x>=cols[i].left&&x<cols[i].right&&y>=tr.top-22&&y<=tr.top+10,
+   rr:i=>across&&Math.abs(y-rows[i].bottom)<=6,
+   rg:i=>y>=rows[i].top&&y<rows[i].bottom&&x>=tr.left-22&&x<=tr.left+10};
+ }
+ const wide=Math.min(tr.right,er.right)-tr.left;
+ let h='';
+ if(show.ac&&inX(tr.right+14))h+=`<button type="button" class="tc tc-ac" data-a="ac" aria-label="Add column" title="Add column" style="left:${px(tr.right+6)};top:${px(tr.top)};height:${px(tr.height)}"></button>`;
+ if(show.ar&&inY(tr.bottom+14))h+=`<button type="button" class="tc tc-ar" data-a="ar" aria-label="Add row" title="Add row" style="left:${px(tr.left)};top:${px(tr.bottom+6)};width:${px(wide)}"></button>`;
+ if(show.ab&&inX(tr.right+14)&&inY(tr.bottom+14))h+=`<button type="button" class="tc tc-ab" data-a="ab" aria-label="Add column and row" title="Add column and row" style="left:${px(tr.right+6)};top:${px(tr.bottom+6)}"></button>`;
+ cols.forEach((c,i)=>{
+  if(show.cr(i)&&inX(c.right))h+=`<i class="tc tc-cr" data-a="cr" data-i="${i}" title="Drag to change the width" style="left:${px(c.right-5)};top:${px(tr.top)};height:${px(tr.height)}"></i>`;
+  if(show.cg(i)&&inX((c.left+c.right)/2)&&inY(tr.top-11))h+=`<button type="button" class="tc tc-cg" data-a="cg" data-i="${i}" aria-label="Column ${i+1} options" title="Column options" style="left:${px((c.left+c.right)/2-15)};top:${px(tr.top-17)}"></button>`});
+ rows.forEach((r,i)=>{
+  if(show.rr(i)&&inY(r.bottom))h+=`<i class="tc tc-rr" data-a="rr" data-i="${i}" title="Drag to change the height" style="left:${px(tr.left)};top:${px(r.bottom-5)};width:${px(wide)}"></i>`;
+  if(show.rg(i)&&inY((r.top+r.bottom)/2)&&inX(tr.left))h+=`<button type="button" class="tc tc-rg" data-a="rg" data-i="${i}" aria-label="Row ${i+1} options" title="Row options" style="left:${px(Math.max(2,tr.left-15))};top:${px((r.top+r.bottom)/2-15)}"></button>`});
+ if(h!==TC.html){TC.el.innerHTML=h;TC.html=h}
+ TC.el.hidden=!h;
 }
 function tcAfter(t,cell){tblApply(t);saveNote();if(cell)tblCaret(cell);tcPlace()}
 function tcClick(e){
@@ -724,7 +761,7 @@ function tcMenu(btn,isCol,i){
  m.innerHTML=act.map(([n],k)=>`<button type="button" data-k="${k}"${/Delete/.test(n)?' class="del"':''}><b>${n}</b></button>`).join('');
  const r=btn.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+4,innerHeight-m.offsetHeight-8)+'px';
  m.addEventListener('mousedown',e=>e.preventDefault());
- m.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;act[+b.dataset.k][1]();tcMenuClose();saveNote();tcPlace()});
+ m.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;act[+b.dataset.k][1]();saveNote();tcMenuClose()});
  const away=e=>{if(!m.contains(e.target)){tcMenuClose();removeEventListener('pointerdown',away,true)}};setTimeout(()=>addEventListener('pointerdown',away,true));
 }
 // dragging an edge
@@ -737,21 +774,22 @@ function tcDown(e){
   if(col){const w=Math.max(40,Math.min(1200,Math.round(start+ev.clientX-x0)));t.querySelectorAll('col')[i].setAttribute('data-w',w);h.style.left=pos+(w-start)+'px'}
   else{const v=Math.max(28,Math.min(1200,Math.round(start+ev.clientY-y0)));t.rows[i].setAttribute('data-h',v);h.style.top=pos+(v-start)+'px'}
   tblApply(t)};
- const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);TC.drag=false;saveNote();tcRender()};
+ const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);h.classList.remove('drag');TC.drag=false;TC.html='';saveNote();tcRender()};
  h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
 }
-// which table the controls belong to: the one under the pointer, or the one the cursor is in (phones have no hover)
+// the controls only show for the part of the table being hovered; on touch screens, for the cell holding the cursor
 document.addEventListener('mousemove',e=>{
- if(document.body.dataset.app!=='notes'||TC.drag)return;
- const t=tcTable(e.target);
- if(t){clearTimeout(TC.hide);TC.hide=0;if(TC.t!==t){TC.t=t;tcPlace()}}
- else if(e.target.closest&&e.target.closest('.ntc,.tcm')){clearTimeout(TC.hide);TC.hide=0}
- else if(TC.t&&!TC.hide)TC.hide=setTimeout(()=>{TC.hide=0;if(TC.drag||TC.menu)return;const a=getSelection().anchorNode;if(!tcTable(a)){TC.t=null;tcRender()}},450);
+ if(document.body.dataset.app!=='notes'||TC.drag||TC.menu||touchOnly())return;
+ const ed=$('#nt');if(!ed)return;
+ const x=e.clientX,y=e.clientY;TC.pt={x,y};
+ TC.t=[...ed.querySelectorAll('div[data-tbl] table')].find(t=>{const r=t.getBoundingClientRect();return x>=r.left-24&&x<=r.right+30&&y>=r.top-24&&y<=r.bottom+30})||null;
+ if(TC.t)tcPlace();else if(TC.el)TC.el.hidden=true;
 });
 function tcSel(ed){
+ if(!touchOnly())return;
  const t=tcTable(getSelection().anchorNode);
- if(t){if(TC.t!==t){TC.t=t}tcPlace()}
- else if(TC.t&&matchMedia('(hover:none)').matches){TC.t=null;tcRender()}
+ if(t){TC.t=t;tcPlace()}
+ else if(TC.t){TC.t=null;tcRender()}
 }
 addEventListener('scroll',tcPlace,true);addEventListener('resize',tcPlace);
 // makes sure there is always an ordinary line above and below a code block or table, so you can type next to it
@@ -837,9 +875,9 @@ function gutter(e){
  const q=b.getBoundingClientRect(),c=getComputedStyle(b);
  return e.clientX<q.left+parseFloat(c.paddingLeft)&&e.clientY<q.top+parseFloat(c.fontSize)*1.9?b:null;
 }
-let boxLast=null,fcHead=null,fcIn=0,fcOut=0;
+let boxLast=null,fcHead=null,fcOut=0;
 const FC=document.createElement('button');FC.type='button';FC.id='fcopy';FC.hidden=true;FC.title='Copy fold';FC.setAttribute('aria-label','Copy fold');document.body.append(FC);
-function fcHide(){clearTimeout(fcIn);clearTimeout(fcOut);fcOut=0;fcHead=null;FC.hidden=true}
+function fcHide(){clearTimeout(fcOut);fcOut=0;fcHead=null;FC.hidden=true}
 $('#notes').addEventListener('mousedown',e=>{if(gutter(e))e.preventDefault()});
 $('#notes').addEventListener('click',e=>{
  const b=gutter(e);if(!b)return;const ed=$('#nt'),set=(x,v)=>v?x.setAttribute('data-c',v):x.removeAttribute('data-c');
@@ -855,7 +893,7 @@ document.addEventListener('mousemove',e=>{
  const b=gutter(e);
  if(b&&b.getAttribute('data-f')==='c'){
   clearTimeout(fcOut);fcOut=0;
-  if(b!==fcHead){fcHide();fcHead=b;fcIn=setTimeout(()=>{if(!b.isConnected)return;const q=b.getBoundingClientRect();FC.textContent='\u29c9';FC.style.left=Math.max(2,q.left-28)+'px';FC.style.top=q.top+'px';FC.hidden=false},1000)}}
+  if(b!==fcHead&&!matchMedia('(hover:none)').matches){fcHide();fcHead=b;const q=b.getBoundingClientRect();FC.textContent='\u29c9';FC.style.left=(q.left-28>=2?q.left-28:Math.min(q.right,innerWidth)-30)+'px';FC.style.top=q.top+'px';FC.hidden=false}}
  else if(fcHead&&!fcOut){if(FC.hidden)fcHide();else fcOut=setTimeout(fcHide,600)}
 });
 addEventListener('scroll',fcHide,true);
@@ -864,3 +902,24 @@ FC.onclick=()=>{
  let j=i+1;while(j<all.length&&all[j].nodes[0].nodeType===1&&all[j].nodes[0].getAttribute('data-f')==='i')j++;
  navigator.clipboard.writeText(all.slice(i,j).map(lineText).join('\n')).then(()=>FC.textContent='\u2713');
 };
+
+function noteFit(){
+ const v=window.visualViewport,zoomed=v&&v.scale>1.01,root=document.documentElement.style;
+ root.setProperty('--vvh',(v&&!zoomed?v.height:innerHeight)+'px');root.setProperty('--vvt',(v&&!zoomed?v.offsetTop:0)+'px');
+ if(!document.body.classList.contains('nedit'))return;
+ const ed=$('#nt'),s=getSelection();
+ if(ed&&document.activeElement===ed&&s.rangeCount&&s.isCollapsed&&ed.contains(s.anchorNode)){
+  const c=s.getRangeAt(0).getClientRects()[0],r=ed.getBoundingClientRect();
+  if(c&&c.bottom>r.bottom-8)ed.scrollTop+=c.bottom-r.bottom+24;
+ }
+}
+function noteLayout(){
+ const on=document.body.dataset.app==='notes'&&!!$('#nt'),was=document.body.classList.contains('nedit');
+ document.body.classList.toggle('nedit',on);
+ if(on&&!was)scrollTo(0,0);
+ noteFit();
+}
+new MutationObserver(noteLayout).observe($('#notes'),{childList:true});
+new MutationObserver(noteLayout).observe(document.body,{attributes:true,attributeFilter:['data-app']});
+if(window.visualViewport){visualViewport.addEventListener('resize',noteFit);visualViewport.addEventListener('scroll',noteFit)}
+$('#notes').addEventListener('focusout',e=>{if(e.target.id==='nt')setTimeout(()=>{if(!document.activeElement?.closest('#nt')){scrollTo(0,0);noteFit()}},80)});

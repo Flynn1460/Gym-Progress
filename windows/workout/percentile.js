@@ -3,7 +3,7 @@
 const B = window.BenchCalc, AGE = window.PCT_AGE;
 const LS = 'liftlog.pct.v1', CACHE_VERSION = 1, MIN_AGE = 13, AGE_STEP = 1 / 12, MIN_BW = 47, MAX_BW = 80;
 const C = { abs: '#a3d96b', rel: '#5aa9ff', pct: '#d96cf2' };
-const BAND = ['#7f948a', '#66cdb1', '#58e0b0', '#a3d96b', '#cde58a', '#d96cf2'];
+const BAND = ['#7f8a94', '#3987e5', '#199e70', '#c98500', '#d55181', '#9085e9'];
 const NAMES = ['Untrained', ...B.CATS];
 const AGE_MODEL = B.AgeModel({ byAge: AGE.byAge, youthMultipliers: AGE.youthMultipliers });
 
@@ -17,7 +17,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .tip .pcw .ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.tip .pcw .pb{display:block;color:var(--mute)}
 .tip .pcm{display:block;margin-top:6px}.pcm text{fill:var(--mute);font-size:9px}.pcm .g2{stroke:#ffffff14}
 .tip .pcx{margin-top:4px;font-size:11px;color:var(--amber)}
-.pcs{margin:10px 0 2px;padding:12px 14px;border-radius:18px;background:#ffffff0d}.pcs .ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:15px}
+.pcs{margin:6px 0 2px;padding:8px 12px;border-radius:18px;background:#ffffff0d}.pcs .ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:15px}
 .pcs .pb{margin-top:2px;font-size:12px;color:var(--mute)}.pcs svg{display:block;width:100%;height:auto;margin-top:8px}.pcs .pcx{margin-top:4px;font-size:11px;color:var(--amber)}
 #pcdlg{margin:auto;width:min(480px,calc(100% - 20px));max-height:calc(90 * var(--dvh));padding:18px;border:1px solid #ffffff22;border-radius:24px;background:linear-gradient(160deg,var(--t1),var(--t2));color:var(--ink)}
 #pcdlg::backdrop{background:#05060fcc}#pcdlg form{display:grid;gap:10px}#pcdlg h3{font-size:19px;letter-spacing:-.02em}
@@ -119,7 +119,7 @@ function miniChart(sc, W = 250, H = 118) {
   const sx = x => m.l + (x - x0) / (x1 - x0) * iw, sy = p => m.t + ih - p / 100 * ih, num = v => Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10;
   let s = `<svg class="pcm" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Strength distribution for this date">`;
   const edges = [x0, ...thr, x1];
-  for (let i = 0; i < 6; i++) { const a = Math.max(sx(edges[i]), m.l), b = Math.min(sx(edges[i + 1]), m.l + iw); if (b > a) s += `<rect x="${a.toFixed(1)}" y="${m.t}" width="${(b - a).toFixed(1)}" height="${ih}" fill="${BAND[i]}" opacity=".16"/>`; }
+  for (let i = 0; i < 6; i++) { const a = Math.max(sx(edges[i]), m.l), b = Math.min(sx(edges[i + 1]), m.l + iw); if (b > a) s += `<rect x="${a.toFixed(1)}" y="${m.t}" width="${(b - a).toFixed(1)}" height="${ih}" fill="${BAND[i]}" opacity=".27"/>`; }
   const step = nice((x1 - x0) / 4);
   for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) { const X = sx(v); s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${m.t}" y2="${m.t + ih}" class="g2"/><text x="${X.toFixed(1)}" y="${H - 8}" text-anchor="middle">${num(v)}</text>`; }
   [0, 50, 100].forEach(p => { s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${sy(p)}" y2="${sy(p)}" class="g2"/><text x="${m.l - 5}" y="${sy(p) + 3}" text-anchor="end">${p}%</text>`; });
@@ -147,8 +147,8 @@ function sessionHtml(name, p) {
   const sc = score(name, p); if (!sc) return '';
   const ci = catIdx(sc.d.thr, sc.x), st = sc.d.status, off = [st.age === 'extrapolated' ? 'age' : '', st.bw === 'extrapolated' ? 'bodyweight' : ''].filter(Boolean);
   return `<div class="pcs"><div class="ph"><b style="color:${C.pct}">Percentile ${pctText(sc.pct)}</b><b style="color:${BAND[ci]}">${NAMES[ci]}</b></div>` +
-    `<div class="pb">${fNum(sc.bw, 1)} kg \u00b7 age ${ageText(sc.age)}${sc.added ? ` \u00b7 scored on added weight ${sgn(sc.x)} kg` : ''}</div>` +
-    miniChart(sc, 340, 170) + (off.length ? `<div class="pcx">${off.join(' and ')} outside the published range, extrapolated</div>` : '') + '</div>';
+    `<div class="pb">${fNum(sc.bw, 1)} kg \u00b7 age ${ageText(sc.age)}${sc.added ? ` \u00b7 added weight ${sgn(sc.x)} kg` : ''}${off.length ? ' \u00b7 extrapolated' : ''}</div>` +
+    miniChart(sc, 340, 118) + '</div>';
 }
 function menuClose() {
   if (!menu) return;
@@ -285,7 +285,7 @@ function calcShow() {
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mo = clamp(Math.floor(ageAt(today) * 12), 156, 216), bw = clamp(meas().at(-1).w, 47, 80);
     const field = (label, id, attrs) => `<label>${label}<input class="fi" id="pw-${id}" ${attrs}></label>`;
     const card = (cls, title, body) => `<section class="pane ${cls}"><h3>${title}</h3>${body}</section>`;
-    root.innerHTML = card('pw5', 'Your lift', `<div class="pw-form"><label class="all">Strength Level exercise (name or link)<input class="fi" id="pw-slug" value="bench-press" autocapitalize="off" spellcheck="false"></label>
+    root.innerHTML = card('pw5', 'Your lift', `<div class="pw-form"><div class="all pw-pick"><label>Linked exercise, or a Strength Level name or link<input class="fi" id="pw-slug" value="bench-press" autocapitalize="off" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="pw-menu"></label><div class="pw-menu" id="pw-menu" role="listbox" hidden></div></div>
       <button class="btn" id="pw-go">Calculate</button><button class="btn alt" id="pw-re">Refresh online</button><p class="sub all" id="pw-msg" role="status"></p>
       ${field('Age: years', 'y', `type="number" min="13" max="18" value="${Math.floor(mo / 12)}"`)}${field('Age: months', 'm', `type="number" min="0" max="11" value="${mo % 12}"`)}
       ${field('Bodyweight (kg)', 'bw', `type="number" min="47" max="80" step="0.1" value="${bw.toFixed(1)}"`)}${field('<span id="pw-ll">Lift (kg)</span>', 'w', 'type="number" min="0.5" step="0.5" value="60"')}
@@ -297,13 +297,43 @@ function calcShow() {
     CW = {};
     root.oninput = root.onchange = e => { if (e.target.id !== 'pw-slug') calcPaint(); };
     $('#pw-go').onclick = () => calcLoad(false); $('#pw-re').onclick = () => calcLoad(true);
-    $('#pw-slug').onkeydown = e => { if (e.key === 'Enter') calcLoad(false); };
+    pickSetup();
     new ResizeObserver(() => calcChart()).observe($('#pw-chart'));
     calcLoad(false);
   } else calcPaint();
 }
+function linkedList() {
+  const known = knownNames();
+  return Object.keys(getStore().links).map(k => ({ k, name: known.get(k) || k.replace(/^./, c => c.toUpperCase()), rec: link(k) }))
+    .filter(x => x.rec).sort((a, b) => a.name.localeCompare(b.name));
+}
+function pickSetup() {
+  const inp = $('#pw-slug'), box = $('#pw-menu');
+  let shown = [], at = 0;
+  const hide = () => { box.hidden = true; inp.setAttribute('aria-expanded', 'false'); };
+  const mark = () => [...box.children].forEach((b, i) => b.classList.toggle('on', i === at));
+  const show = filter => {
+    const q = filter ? key(inp.value) : '';
+    shown = linkedList().filter(x => !q || key(x.name).includes(q)); at = 0;
+    if (!shown.length) return hide();
+    box.innerHTML = shown.map((x, i) => `<button type="button" role="option" tabindex="-1" data-i="${i}"><b>${esc(x.name)}</b><span>${esc(x.rec.cache.meta.exercise)}</span></button>`).join('');
+    box.hidden = false; inp.setAttribute('aria-expanded', 'true'); mark();
+  };
+  const choose = i => { inp.value = shown[i].name; hide(); inp.blur(); calcLoad(false); };
+  inp.onfocus = () => { show(false); setTimeout(() => inp.select(), 0); };
+  inp.onclick = () => { if (box.hidden) show(false); };
+  inp.oninput = () => show(true);
+  inp.onblur = hide;
+  inp.onkeydown = e => {
+    if (!box.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length; mark(); }
+    else if (e.key === 'Escape') hide();
+    else if (e.key === 'Enter') { e.preventDefault(); if (!box.hidden && !/[/]/.test(inp.value)) choose(at); else { hide(); calcLoad(false); } }
+  };
+  box.onmousedown = e => e.preventDefault();
+  box.onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(+b.dataset.i); };
+}
 async function calcLoad(force) {
-  const msg = $('#pw-msg'), raw = $('#pw-slug').value.trim().toLowerCase();
+  const msg = $('#pw-msg'), typed = $('#pw-slug').value.trim(), mine = linkedList().find(x => key(x.name) === key(typed)), raw = mine ? mine.rec.url : typed.toLowerCase();
   const btns = [$('#pw-go'), $('#pw-re')];
   try {
     const url = normalize(raw.includes('/') ? raw : `https://strengthlevel.com/strength-standards/${raw.replace(/\s+/g, '-')}/kg`), slug = url.split('/').at(-2);
@@ -343,7 +373,7 @@ function calcChart() {
   if (!d || !W) return;
   const H = 300, m = { l: 38, r: 10, t: 10, b: 26 }, xs = PG.map(d.quantile), x0 = Math.min(xs[0], CW.x) * 0.95, x1 = Math.max(xs.at(-1), CW.x) * 1.03;
   const sx = x => m.l + (x - x0) / (x1 - x0) * (W - m.l - m.r), sy = p => H - m.b - p / 100 * (H - m.t - m.b), edges = [x0, ...d.thr, x1], step = nice((x1 - x0) / (W < 500 ? 4 : 8));
-  let s = BAND.map((c, i) => `<rect x="${sx(edges[i])}" y="${m.t}" width="${Math.max(0, sx(edges[i + 1]) - sx(edges[i]))}" height="${H - m.t - m.b}" fill="${c}" opacity=".13"/>`).join('');
+  let s = BAND.map((c, i) => `<rect x="${sx(edges[i])}" y="${m.t}" width="${Math.max(0, sx(edges[i + 1]) - sx(edges[i]))}" height="${H - m.t - m.b}" fill="${c}" opacity=".24"/>`).join('');
   for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) s += `<text class="ax" x="${sx(v)}" y="${H - 8}" text-anchor="middle">${+v.toFixed(1)}</text>`;
   for (let p = 0; p <= 100; p += 20) s += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${sy(p)}" y2="${sy(p)}"/><text class="ax" x="${m.l - 6}" y="${sy(p) + 4}" text-anchor="end">${p}%</text>`;
   s += `<path d="M${xs.map((x, i) => `${sx(x)},${sy(PG[i] * 100)}`).join('L')}" fill="none" stroke="${C.pct}" stroke-width="3"/>`;
@@ -355,7 +385,9 @@ function calcChart() {
 document.head.insertAdjacentHTML('beforeend', `<style>
 #calc.on{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;max-width:1240px;margin:0 auto;padding:8px 28px 48px;align-items:start}
 .pw5{grid-column:span 5;align-self:stretch}.pw7{grid-column:span 7;align-self:stretch}.pw6{grid-column:span 6}.pw12{grid-column:span 12}
-.pw-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pw-form .all{grid-column:1/-1}.pw-form label{display:grid;gap:4px;min-width:0;align-content:end;font-size:12px;color:var(--mute)}.pw-form .fi{width:100%}
+.pw-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pw-pick{position:relative}.pw-pick label{width:100%}
+.pw-menu{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;display:grid;gap:2px;max-height:260px;overflow:auto;padding:6px;border:1px solid #ffffff24;border-radius:14px;background:var(--t2);box-shadow:0 14px 40px #000a}.pw-menu[hidden]{display:none}
+.pw-menu button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}.pw-menu span{font-size:12px;color:var(--mute);text-align:right}.pw-menu button:hover,.pw-menu button.on{background:#d96cf226}.pw-form .all{grid-column:1/-1}.pw-form label{display:grid;gap:4px;min-width:0;align-content:end;font-size:12px;color:var(--mute)}.pw-form .fi{width:100%}
 .pw-cat{display:inline-block;padding:4px 14px;border-radius:99px;color:#0c1812;font-weight:700}
 .pw-track{position:relative;height:10px;border-radius:9px;margin:16px 0}.pw-track i{position:absolute;top:-5px;width:4px;height:20px;border-radius:3px;background:#fff}
 .pw-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #ffffff14}.pw-row small{color:var(--mute)}
@@ -363,7 +395,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @media(max-width:860px){#calc.on{padding:4px 14px 24px}#calc>.pane{grid-column:1/-1}}
 </style>`);
 
-window.PCT = { calc: calcShow, C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge };
+window.PCT = { reload: () => { store = null; flush(); }, calc: calcShow, C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge };
 $$('#list button[data-e]').forEach(paintBadge);
 if (cur) { syncStrength(); paintHead(); draw(); }
 })();
