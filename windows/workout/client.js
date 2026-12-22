@@ -74,7 +74,8 @@ function renameEx(btn,ei){
 }
 const WT=[47.6,50.4,50.5,50.8,52.5,55,54.4,54.8,55.4,54,54,54,55.3,56.75,58.85,60.25,61,62.5,63,63,64,65.25,66.75,68,69.25,70,71.25,72,72.1,72,70.4,68.75,67];
 const HT=[61.5,61.5,62.5,62.5,63,63.5,63.5,64,64,64.25,63.6,65,65.1,65.25,65.25,65.5,65.75,65.85,66.25,66.25,66.3,66.45,66.6,66.7,66.85,66.95,67.1,67.2,67.3,67.35,67.4,67.45,67.5];
-const meas=()=>{const m=new Map(WT.map((w,i)=>{const id=I(new Date(Date.UTC(2024,3+i,1)));return[id,{id,w,h:HT[i]}]}));B.forEach(x=>m.set(x.id,x));return[...m.values()].sort((a,b)=>a.id.localeCompare(b.id))};
+let measB,measA;
+const meas=()=>{if(measB===B&&measA)return measA;const m=new Map(WT.map((w,i)=>{const id=I(new Date(Date.UTC(2024,3+i,1)));return[id,{id,w,h:HT[i]}]}));B.forEach(x=>m.set(x.id,x));measB=B;return measA=[...m.values()].sort((a,b)=>a.id.localeCompare(b.id))};
 function bodyAt(d){const m=meas();if(d<dn(m[0].id))return null;for(let i=1;i<m.length;i++){const a=dn(m[i-1].id),b=dn(m[i].id);if(d<=b)return m[i-1].w+(m[i].w-m[i-1].w)*(d-a)/(b-a)}return m.at(-1).w}
 function measure(){
  const c=meas().at(-1),lo=Math.round((c.w-10)*4)/4;

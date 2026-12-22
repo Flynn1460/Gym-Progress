@@ -11,23 +11,19 @@ const appScripts = [
   '/windows/work/client.js',
   '/main.js',
 ];
-let nextScript = 0;
-
-function loadNextAppScript() {
-  if (nextScript === appScripts.length) return;
+for (const src of appScripts) {
   const script = document.createElement('script');
-  script.src = appScripts[nextScript++];
+  script.src = src;
   script.async = false;
-  script.onload = loadNextAppScript;
   script.onerror = () => {
     console.error(`Could not load app module: ${script.src}`);
+    if (document.querySelector('[data-load-error]')) return;
     const error = document.createElement('p');
     error.className = 'note bad';
     error.setAttribute('role', 'alert');
+    error.dataset.loadError = '';
     error.textContent = 'The app could not load one of its files. Check the server and reload.';
     document.body.append(error);
   };
   document.head.append(script);
 }
-
-loadNextAppScript();

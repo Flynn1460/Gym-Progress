@@ -53,7 +53,7 @@ function cleanHtml(html){
  walk(src,out);return out.innerHTML;
 }
 const htmlFor=n=>(n.html!=null?cleanHtml(n.html):n.body.split('\n').map(l=>`<div>${l?esc(l):'<br>'}</div>`).join(''))||'<div><br></div>';
-const tx=(n,top)=>n.nodeType===3?n.data.replace(/\u00a0/g,' '):n.nodeName==='BR'?'\n':[...n.childNodes].map(c=>tx(c)).join('')+(!top&&BLK.has(n.nodeName)?'\n':'');
+const tx=(n,top)=>{if(n.nodeType===3)return n.data.replace(/\u00a0/g,' ');if(n.nodeName==='BR')return'\n';let s='';for(let c=n.firstChild;c;c=c.nextSibling)s+=tx(c);return!top&&BLK.has(n.nodeName)?s+'\n':s};
 function blocks(ed){
  const out=[];let run=null;
  for(const n of ed.childNodes){
@@ -84,7 +84,7 @@ function paintNotes(){
   if(n.body!==bodyOf(ed)||(n.html!=null&&cleanHtml(n.html)!==cleanHtml(ed.innerHTML))){const p=caretOffset(ed);ntSet(ed,n);cmdPaint(ed);if(p!=null)setCaret(ed,p)}
   return}
  if(n){
-  $('#notes').innerHTML=`<div class="fl"><button class="npill" data-back title="All notes (Alt+${ak('note-all')})" aria-keyshortcuts="Alt+${ak('note-all')}"><span aria-hidden="true">\u2039</span> All notes</button><span class="g"></span><button class="npill npill-del" data-del title="Delete note (Alt+${ak('note-del')})" aria-keyshortcuts="Alt+${ak('note-del')}">Delete</button></div><div id="nt" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start typing" data-id="${esc(n.id)}" autocorrect="off" spellcheck="true"></div>`;
+  $('#notes').innerHTML=`<div class="fl"><button class="npill" data-back title="All notes (Alt+${ak('note-all')})" aria-keyshortcuts="Alt+${ak('note-all')}"><span aria-hidden="true">\u2039</span> All notes</button><span class="g"></span></div><div id="nt" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start typing" data-id="${esc(n.id)}" autocorrect="off" spellcheck="true"></div>`;
   const e=$('#nt');ntSet(e,n);cmdPaint(e);wkoSoon();nfShow(true);return}
  nid=null;nfShow(false);hlClear();cmHide();tcHide();
  $('#notes').innerHTML=`<h2>Notes</h2><input class="fi" id="nq" type="search" placeholder="Search" value="${esc(nq)}"><div id="nl">${noteList()}</div><p class="sub nkh">Shortcuts: ${ALT_DEFS.filter(d=>d.scope==='notes').map(d=>`Alt+${altKey(d)} ${d.name.toLowerCase()}`).join(' \u00b7 ')} \u00b7 tap Alt on its own to see them all</p><button class="btn fab" data-new aria-label="New note" title="New note (Alt+${ak('note-new')})" aria-keyshortcuts="Alt+${ak('note-new')}">✎ New</button>`;
@@ -100,7 +100,7 @@ function noteAct(kind,r,id){
  if(nid){noteSeen(nid,true);grow($('#notes'),r);$('#nt').focus();if(kind==='new')nfDo('h1')}else grow($$('.nr').find(x=>x.dataset.id===old),{left:0,top:0,width:innerWidth,height:innerHeight})}
 $('#notes').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-cc')){codeCopy(b);return}const r=b.getBoundingClientRect();
  if(b.dataset.new!==undefined)noteAct('new',r);else if(b.dataset.id)noteAct('open',r,b.dataset.id);else if(b.dataset.back!==undefined)noteAct('back',r);else if(b.dataset.del!==undefined)noteAct('del',r)};
-$('#notes').oninput=e=>{if(e.target.id==='nt'){if(/^insert(Composition)?Text$/.test(e.inputType||''))listAuto(e.target);else if(e.inputType==='insertParagraph')listCarry(e.target);saveNote();cmdPaint(e.target);wkoSoon();cmUpdate(e.target)}else if(e.target.matches&&e.target.matches('div[data-code] > code')){saveNote();codePaint($('#nt'))}else if(e.target.id==='nq'){nq=e.target.value;$('#nl').innerHTML=noteList()}};
+$('#notes').oninput=e=>{if(e.target.id==='nt'){if(/^insert(Composition)?Text$/.test(e.inputType||''))listAuto(e.target);else if(e.inputType==='insertParagraph')listCarry(e.target);saveNote();cmdPaint(e.target);wkoSoon();cmUpdate(e.target);const s=getSelection();painted=s.isCollapsed?{ed:e.target,a:s.anchorNode,o:s.anchorOffset}:null;requestAnimationFrame(()=>requestAnimationFrame(()=>painted=null))}else if(e.target.matches&&e.target.matches('div[data-code] > code')){saveNote();codePaint($('#nt'))}else if(e.target.id==='nq'){nq=e.target.value;$('#nl').innerHTML=noteList()}};
 
 const caretBlock=ed=>{const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;let n=s.anchorNode;while(n&&n.parentNode!==ed)n=n.parentNode;return n&&n.nodeType===1&&n!==ed?n:null};
 const textBeforeCaret=(b,s)=>{const r=document.createRange();r.selectNodeContents(b);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().replace(/\u00a0/g,' ')};
@@ -127,6 +127,7 @@ function listAuto(ed){
 function listCarry(ed){
  const c=caretBlock(ed);if(!c)return;
  const p=c.previousElementSibling,has=x=>x&&x.getAttribute&&x.getAttribute('data-l');
+ if(p&&!isHead(p)&&(has(p)||p.getAttribute('data-f')==='i')&&noText(p)&&noText(c)){for(const a of ['data-l','data-n','data-c','data-f'])p.removeAttribute(a);c.remove();if(!p.firstChild)p.append(document.createElement('br'));putCaret(p,0);renumber(ed);return}
  if(noText(c)&&c.querySelector('span[data-h]')){c.innerHTML='<br>';putCaret(c,0)}
  if(p){
   if(noText(c))c.removeAttribute('data-c');else if(noText(p))p.removeAttribute('data-c');
@@ -176,7 +177,7 @@ const NF=document.createElement('div');NF.id='nfmt';NF.hidden=true;
 NF.innerHTML=`<div class="nfm-tray" role="toolbar" aria-orientation="vertical" aria-label="Text formatting"><button type="button" data-f="p" aria-label="Normal text" title="Normal text (Alt+${ak('note-text')})"><span style="font-size:15px">Aa</span></button><button type="button" data-f="h1" aria-label="Title" title="Title (Alt+${ak('note-title')})"><span style="font-size:20px;font-weight:800;line-height:1">T</span></button><i class="nfm-sep"></i><button type="button" data-f="bold" aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-f="italic" aria-label="Italic" title="Italic (Ctrl+I)"><i style="font-family:Georgia,serif;font-weight:600">I</i></button><button type="button" data-f="underline" aria-label="Underline" title="Underline (Ctrl+U)"><u>U</u></button></div><button class="nfm-menu" type="button" aria-label="Text formatting" title="Text formatting (Alt+${ak('note-menu')})" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>`;
 document.body.append(NF);
 const NF_LS='liftlog.nfmt.v1',phone=()=>matchMedia('(max-width:800px)').matches;
-function nfOpen(on,remember=true){NF.classList.toggle('open',on);NF.querySelector('.nfm-menu').setAttribute('aria-expanded',on);if(remember&&!phone())try{localStorage.setItem(NF_LS,on?'1':'0')}catch(_){}}
+function nfOpen(on,remember=true){NF.classList.toggle('open',on);NF.querySelector('.nfm-menu').setAttribute('aria-expanded',on);if(on)nfState();if(remember&&!phone())try{localStorage.setItem(NF_LS,on?'1':'0')}catch(_){}}
 function nfTitles(){const set=(sel,t,id)=>{const b=NF.querySelector(sel);if(b)b.title=`${t} (Alt+${ak(id)})`};set('[data-f=p]','Normal text','note-text');set('[data-f=h1]','Title','note-title');set('.nfm-menu','Text formatting','note-menu')}
 function nfShow(on){NF.hidden=!on;if(on){let o=true;try{o=localStorage.getItem(NF_LS)!=='0'}catch(_){}nfOpen(phone()?false:o,false);nfState()}else nfOpen(false,false)}
 let nfRange=null;
@@ -195,7 +196,7 @@ function nfDo(f){
  saveNote();nfState();
 }
 function nfState(){
- const ed=$('#nt'),s=getSelection();if(!ed||NF.hidden||!s.rangeCount||!ed.contains(s.anchorNode))return;
+ const ed=$('#nt'),s=getSelection();if(!ed||NF.hidden||(phone()&&!NF.classList.contains('open'))||!s.rangeCount||!ed.contains(s.anchorNode))return;
  const el=s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement,t=el&&el.closest('h1,span[data-h]'),h=!!(t&&ed.contains(t));
  const set=(f,on)=>{const b=NF.querySelector(`[data-f="${f}"]`);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)};
  set('h1',h);set('p',!h);for(const c of['bold','italic','underline'])set(c,document.queryCommandState(c));
@@ -262,13 +263,13 @@ function cmdScan(ed){
  const all=blocks(ed).flatMap(b=>b.obj==='tbl'?[b,...[...b.nodes[0].querySelectorAll('td')].flatMap(cellLines)]:[b]),real=all.filter(b=>!isIssue(b.t)),issues=all.filter(b=>isIssue(b.t));
  const starts=[];let c=0;real.forEach(b=>{starts.push(c);c+=b.t.length+1});
  const T=real.map(b=>b.t).join('\n'),at=i=>{let k=0;while(k<real.length-1&&i>=starts[k+1])k++;return k};
- let car=null;const sel=getSelection();
- if(sel.rangeCount&&sel.isCollapsed&&ed.contains(sel.anchorNode)){
-  const holds=b=>b.nodes.some(n=>n===sel.anchorNode||n.contains(sel.anchorNode));
+ let car=null;const sel=getSelection(),an=sel.rangeCount&&sel.isCollapsed?sel.anchorNode:null;
+ if(an&&ed.contains(an)){
+  const holds=b=>b.nodes.some(n=>n===an||n.contains(an));
   let k=real.findIndex(b=>b.cell&&holds(b));if(k<0)k=real.findIndex(holds);
   if(k>=0){const r=document.createRange();r.setStartBefore(real[k].nodes[0]);r.setEnd(sel.anchorNode,sel.anchorOffset);car={k,off:r.toString().length}}}
- const toks=[];
- real.forEach((b,k)=>{const rx=new RegExp('(^|\\s)('+ccRx()+'([a-z-]*))(?=$|\\s|\\*)','gi');let m;
+ const toks=[],cc=cmdChar(),rx=new RegExp('(^|\\s)('+ccRx()+'([a-z-]*))(?=$|\\s|\\*)','gi');
+ real.forEach((b,k)=>{if(!b.t.includes(cc))return;let m;rx.lastIndex=0;
   while(m=rx.exec(b.t)){const s0=m.index+m[1].length;if(b.cell&&!CELL_CMDS.some(n=>n.startsWith(m[3].toLowerCase())))continue;toks.push({k,s:s0,e:s0+m[2].length,name:m[3].toLowerCase(),abs:starts[k]+s0})}});
  let wko=null;const wt=toks.find(t=>t.name==='wko-upload');
  if(wt){
@@ -435,10 +436,10 @@ async function wkoBackups(msg){
   catch(err){$('#wkoErr').innerHTML=`<div class="note bad">${esc(err.message)}</div>`;b.disabled=false}
  };
 }
-let cpT=0;
+let cpT=0,painted=null;
 document.addEventListener('selectionchange',()=>{
  if(document.body.dataset.app!=='notes'||cpT)return;
- cpT=requestAnimationFrame(()=>{cpT=0;const ed=$('#nt'),a=getSelection().anchorNode;if(ed&&a&&ed.contains(a)){cmdPaint(ed);cmUpdate(ed);tcSel(ed)}})});
+ cpT=requestAnimationFrame(()=>{cpT=0;const ed=$('#nt'),s=getSelection(),a=s.anchorNode,done=painted;painted=null;if(ed&&a&&ed.contains(a)){if(!done||done.ed!==ed||done.a!==a||done.o!==s.anchorOffset||!s.isCollapsed){cmdPaint(ed);cmUpdate(ed)}tcSel(ed)}})});
 altOn('note-new',()=>noteAct('new'));
 altOn('note-all',()=>{if($('#nt'))noteAct('back')});
 altOn('note-del',()=>{if($('#nt'))noteAct('del')});
@@ -630,6 +631,8 @@ const tmFmt=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),p=v=>String(v
 function timersTick(){
  for(const el of document.querySelectorAll('#nt [data-t]')){
   const left=+el.getAttribute('data-t')-Date.now();
+  const td=el.closest('td');
+  if(td){const t=td.closest('table'),col=t.querySelectorAll('col')[td.cellIndex];requestAnimationFrame(()=>{const w=parseFloat(col?.style.width),d=el.offsetWidth+24-w;if(d>0){col.style.width=w+d+'px';t.style.width=parseFloat(t.style.width)+d+'px'}})}
   if(left<=0){if(!el.hasAttribute('data-d'))el.setAttribute('data-d','1');if(el.getAttribute('data-c')!=='Complete')el.setAttribute('data-c','Complete')}
   else{const c=tmFmt(left);if(el.getAttribute('data-c')!==c)el.setAttribute('data-c',c);if(el.hasAttribute('data-d'))el.removeAttribute('data-d')}}
 }
@@ -923,3 +926,17 @@ new MutationObserver(noteLayout).observe($('#notes'),{childList:true});
 new MutationObserver(noteLayout).observe(document.body,{attributes:true,attributeFilter:['data-app']});
 if(window.visualViewport){visualViewport.addEventListener('resize',noteFit);visualViewport.addEventListener('scroll',noteFit)}
 $('#notes').addEventListener('focusout',e=>{if(e.target.id==='nt')setTimeout(()=>{if(!document.activeElement?.closest('#nt')){scrollTo(0,0);noteFit()}},80)});
+
+function noteBin(id){const m=N.find(x=>x.id===id);if(!m||!confirm('Delete this note?'))return;m.x=1;m.u=Date.now();dirty=true;keep();toast('Note deleted');paintNotes()}
+let swAt=null,swDone=false;
+const swShut=()=>{$$('.nbin').forEach(b=>b.remove());$$('.nr').forEach(r=>r.style.translate='')};
+$('#notes').addEventListener('contextmenu',e=>{const r=e.target.closest('.nr');if(!r)return;e.preventDefault();if(!matchMedia('(pointer:fine)').matches)return;
+ $('.menu')?.remove();const m=make('div','menu',document.body),b=make('button','',m);b.type='button';b.textContent='Delete';b.onclick=()=>{m.remove();noteBin(r.dataset.id)};
+ m.style.cssText=`left:${Math.min(e.clientX,innerWidth-150)}px;top:${Math.min(e.clientY,innerHeight-60)}px;width:140px`});
+$('#notes').addEventListener('touchstart',e=>{swDone=false;if(e.target.closest('.nbin'))return;const r=e.target.closest('.nr'),t=e.touches[0];swShut();swAt=r&&{r,x:t.clientX,y:t.clientY}},{passive:true});
+$('#notes').addEventListener('touchmove',e=>{if(!swAt)return;const t=e.touches[0],dx=t.clientX-swAt.x;if(!swDone&&Math.abs(t.clientY-swAt.y)>Math.abs(dx)){swAt=null;return}if(dx>10){swDone=true;swAt.r.style.translate=Math.min(dx,64)+'px 0'}},{passive:true});
+$('#notes').addEventListener('touchend',()=>{if(!swAt||!swDone){swAt=null;return}const r=swAt.r;swAt=null;
+ if(parseFloat(r.style.translate)<40){r.style.translate='';return}
+ r.style.translate='64px 0';const b=make('button','nbin',r.parentElement);b.type='button';b.setAttribute('aria-label','Delete note');b.textContent='🗑️';b.style.cssText=`top:${r.offsetTop}px;height:${r.offsetHeight}px`;b.onclick=()=>noteBin(r.dataset.id)});
+$('#notes').addEventListener('click',e=>{if(swDone&&e.target.closest('.nr')){e.stopPropagation();e.preventDefault();swDone=false}},true);
+document.head.insertAdjacentHTML('beforeend','<style>.ng{position:relative}.nr{touch-action:pan-y;-webkit-touch-callout:none;user-select:none}.nbin{position:absolute;left:0;width:64px;border:0;background:#b42318;font-size:22px}#home>.pane{overflow:hidden!important}@media(max-width:700px){#home>[data-card=todo]{max-height:340px}}</style>');

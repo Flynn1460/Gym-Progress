@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c1812"><link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Lift log"><title>Lift log</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c1812"><link rel="preload" href="/apps.js" as="script"><link rel="preload" href="/app-shell.js" as="script"><link rel="preload" href="/windows/todo/client.js" as="script"><link rel="preload" href="/windows/workout/client.js" as="script"><link rel="preload" href="/windows/workout/percentile-model.js" as="script"><link rel="preload" href="/windows/workout/percentile-age.js" as="script"><link rel="preload" href="/windows/workout/percentile.js" as="script"><link rel="preload" href="/windows/notes/client.js" as="script"><link rel="preload" href="/windows/work/client.js" as="script"><link rel="preload" href="/main.js" as="script"><link rel="preload" href="/api/data" as="fetch" crossorigin><link rel="preload" href="/api/session" as="fetch" crossorigin><link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Lift log"><title>Lift log</title>
 <style>
 :root{--bg:#0c1812;--t1:#173426;--t2:#10241a;--ink:#f3f6f2;--mute:#91a997;--coral:#e98e73;--amber:#cde58a;--mint:#58e0b0;--sky:#66cdb1;--lilac:#92d3af;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -952,11 +952,12 @@ function setTab(v){
  $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==v));gv();
  const b=$(`nav button[data-v=${v}]`),p=$('.pill');p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`;
  scrollTo(0,0);
+ if(!window.wkReady){$$('.view').forEach(s=>s.classList.toggle('on',s.id=='dash'));gv();$('#grid').innerHTML='<i class="sk"></i>'.repeat(6);return}
  if(v=='dash'){if(rows)renderDash()}else if(v=='ses')paintSes();else if(v=='calc')window.PCT?.calc();else draw();
 }
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.v)};
 let resizeFrame=0;
-addEventListener('resize',()=>{resizeFrame||=requestAnimationFrame(()=>{resizeFrame=0;const b=$('nav .on'),p=$('.pill');if(b.dataset.v=='prog')draw();p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`})});
+addEventListener('resize',()=>{resizeFrame||=requestAnimationFrame(()=>{resizeFrame=0;const b=$('nav .on'),p=$('.pill');if(b.dataset.v=='prog'&&rows)draw();p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`})});
 
 </script><script>
 fetch('/settings.json').then(r=>r.ok?r.json():null).then(s=>{

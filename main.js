@@ -3,7 +3,9 @@ let N=stored('notes'),B=stored('body'),W=stored('work'),peers=1,lastSync=0,sentA
 const CFG_SEEN='liftlog.cfgseen.v1',isCfg=n=>String(n.id).startsWith('cfg-');
 const cfgHash=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return(a>>>0).toString(36)+(b>>>0).toString(36)};
 const lsObj=k=>{try{const m=JSON.parse(localStorage.getItem(k));return m&&typeof m==='object'&&!Array.isArray(m)?m:{}}catch(e){return{}}};
-const lsPut=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))}catch(e){}};
+const lsPut=(k,v)=>{try{const s=typeof v==='string'?v:JSON.stringify(v);if(localStorage.getItem(k)!==s)localStorage.setItem(k,s)}catch(e){}};
+const CFG_KEYS=['liftlog.pct.v1','liftlog.exnotes.v1','liftlog.sameex.v1','liftlog.trend.v1',CFG_SEEN];
+let cfgSig=[];
 function cfgLocal(){
  const out={},add=(k,n,v)=>{out['cfg-'+k+'-'+cfgHash(n)]={k,n,v}},p=lsObj('liftlog.pct.v1');
  for(const[n,v]of Object.entries(p.links||{}))add('link',n,v);
@@ -15,6 +17,9 @@ function cfgLocal(){
  return out;
 }
 function cfgPush(){
+ let sig=[];try{sig=CFG_KEYS.map(k=>localStorage.getItem(k))}catch(e){}
+ if(sig.length&&sig.every((v,i)=>v===cfgSig[i]))return;
+ cfgSig=sig;
  let seen=null;try{seen=JSON.parse(localStorage.getItem(CFG_SEEN))}catch(e){}
  const first=!seen,loc=cfgLocal();seen=seen||{};let changed=false;
  for(const id of new Set([...Object.keys(loc),...Object.keys(seen)])){
@@ -72,11 +77,20 @@ function grow(el,r){if(R||!el||!r)return;const t=el.getBoundingClientRect();if(!
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)grow($('.view.on'),b.getBoundingClientRect())});
 $('#todo').addEventListener('click',e=>{if(e.target.closest('[data-v]'))grow($('#tl'),from)});
 $('#list').addEventListener('click',()=>grow($('#chart'),from));
+const WKC='liftlog.wkcard.v1';
+function wkCard(){
+ if(!window.wkReady){let c;try{c=localStorage.getItem(WKC)}catch(e){}return c||'<section class="pane wk1" data-card="workout"><div class="wk-l"><h2><button data-go="workout">Workout</button></h2><p class="sub">Loading workouts…</p></div></section>'}
+ const last=rows&&days.length?days.at(-1):null,n=new Date(),s=Date.UTC(n.getFullYear(),n.getMonth(),1)/864e5,len=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();
+ const cal='<div class="mini">'+'<span></span>'.repeat((new Date(s*864e5).getUTCDay()+6)%7)+Array.from({length:len},(_,k)=>`<b class="${dset?.has(s+k)?'went':''}" title="${dstr(s+k)}"></b>`).join('')+'</div>';
+ const h=`<section class="pane wk1" data-card="workout"><div class="wk-l"><h2><button data-go="workout">Workout</button></h2>${last?`<div class="big">${dayType[last]||'Workout'}</div><p class="sub">Last session, ${dstr(last)}</p>`:'<p class="sub">No workout history loaded.</p>'}<p class="sub">${n.toLocaleDateString('en-GB',{month:'long'})}</p></div><div class="wk-r">${cal}</div>${SES?`<button class="btn" data-go="workout" data-tab="ses">Resume ${SES.type} session</button>`:''}</section>`;
+ try{localStorage.setItem(WKC,h)}catch(e){}
+ return h;
+}
 function paintHome(){
  const gm=gymToday(),due=[...(gm?[gm]:[]),...live().filter(t=>!t.done&&dueNow(t)).sort(order)],last=rows&&days.length?days.at(-1):null;
  const n=new Date(),s=Date.UTC(n.getFullYear(),n.getMonth(),1)/864e5,len=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();
  const cal='<div class="mini">'+'<span></span>'.repeat((new Date(s*864e5).getUTCDay()+6)%7)+Array.from({length:len},(_,k)=>`<b class="${dset?.has(s+k)?'went':''}" title="${dstr(s+k)}"></b>`).join('')+'</div>';
- $('#home').innerHTML=`<section class="pane wk1" data-card="workout"><div class="wk-l"><h2><button data-go="workout">Workout</button></h2>${last?`<div class="big">${dayType[last]||'Workout'}</div><p class="sub">Last session, ${dstr(last)}</p>`:'<p class="sub">No workout history loaded.</p>'}<p class="sub">${n.toLocaleDateString('en-GB',{month:'long'})}</p></div><div class="wk-r">${cal}</div>${SES?`<button class="btn" data-go="workout" data-tab="ses">Resume ${SES.type} session</button>`:''}</section>
+ $('#home').innerHTML=`${wkCard()}
  <section class="pane" data-card="todo"><h2><button data-go="todo">Today’s tasks</button></h2>${addBar('Add a task for today')}<div>${due.map(t=>rowHtml(t,true)).join('')||'<p class="sub">Nothing due today.</p>'}</div></section>
  <section class="pane" data-card="notes"><h2><button data-go="notes">Notes</button></h2><div class="stk">${liveN().slice(0,4).map((x,i)=>`<button type="button" class="np" style="--i:${i}" data-note="${esc(x.id)}" title="Open this note"><span>${esc(title(x))}</span><small>${esc(noteWhen(x))}</small></button>`).join('')||'<span class="sub">No notes yet.</span>'}</div></section>
  ${workCard()}`;
@@ -86,7 +100,7 @@ let openNote=null;
 $('#home').addEventListener('click',e=>{const np=e.target.closest('[data-note]');if(np){from=np.getBoundingClientRect();openNote=np.dataset.note;location.hash='notes';return}const c=e.target.closest('[data-card]');if(!c)return;from=c.getBoundingClientRect();if(!e.target.closest('button,input,form,.row'))location.hash=c.dataset.card});
 function paint(){const a=document.body.dataset.app;if(a==='notes')paintNotes();else if(a==='workout'){if(bodyOn&&$('#prog.on'))showBody()}else if(a==='work'){if(!dlg.open)paintWork()}else if(!document.activeElement?.matches('input:not([type=checkbox]),textarea')){if(a==='home')paintHome();else paintTodo()}}
 const show=id=>{$$('.view').forEach(s=>s.classList.toggle('on',s.id===id));gv()};
-const APPS={workout:()=>setTab($('nav .on').dataset.v),todo:()=>{show('todo');paintTodo()},notes:()=>{show('notes');nid=N.some(n=>n.id===openNote&&!n.x)?openNote:null;openNote=null;paintNotes();if(nid){noteSeen(nid,true);$('#nt')?.focus({preventScroll:true})}},work:()=>{show('work');paintWork(true)}};
+const APPS={workout:()=>{setTab($('nav .on').dataset.v);wkLoad()},todo:()=>{show('todo');paintTodo()},notes:()=>{show('notes');nid=N.some(n=>n.id===openNote&&!n.x)?openNote:null;openNote=null;paintNotes();if(nid){noteSeen(nid,true);$('#nt')?.focus({preventScroll:true})}},work:()=>{show('work');paintWork(true)}};
 const BK=$('#back');
 BK.onclick=()=>{
  if(dlg.open){if(!calBack())dlg.close()}
@@ -100,7 +114,8 @@ const ISLE=document.createElement('button');ISLE.type='button';ISLE.id='isle';IS
 ISLE.innerHTML='<i aria-hidden="true"></i><span><small>Total</small><b>00:00</b></span><span><small>Since set</small><b>--:--</b></span>';
 document.body.append(ISLE);
 const [ISLE_T,ISLE_R]=ISLE.querySelectorAll('b'),clock=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':':'')+String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
-function lastRep(){let t=SES.lastRepAt||0;try{const l=JSON.parse(localStorage.getItem('liftlog.lastrep.v1'));if(l&&l.s===SES.startedAt)t=Math.max(t,l.t)}catch(e){}return t}
+let repRaw,repVal=null;
+function lastRep(){let t=SES.lastRepAt||0;try{const s=localStorage.getItem('liftlog.lastrep.v1');if(s!==repRaw){repRaw=s;repVal=JSON.parse(s)}const l=repVal;if(l&&l.s===SES.startedAt)t=Math.max(t,l.t)}catch(e){}return t}
 function islePaint(){
  const on=!!SES;
  if(ISLE.hidden===on){ISLE.hidden=!on;document.body.classList.toggle('isle-on',on)}
@@ -109,7 +124,8 @@ function islePaint(){
  const now=Date.now(),r=lastRep(),a=clock(now-(SES.startedAt||SES.updatedAt)),b=r?clock(now-r):'--:--';
  if(ISLE_T.textContent!==a)ISLE_T.textContent=a;
  if(ISLE_R.textContent!==b)ISLE_R.textContent=b;
- ISLE.setAttribute('aria-label',`Return to the ${SES.type} session. Total ${a}, since last set ${b}`);
+ const label=`Return to the ${SES.type} session. Total ${a}, since last set ${b}`;
+ if(ISLE.getAttribute('aria-label')!==label)ISLE.setAttribute('aria-label',label);
 }
 ISLE.onclick=e=>{
  e.stopPropagation();if(sesBusy)return;
@@ -193,8 +209,15 @@ addEventListener('mousedown',e=>{if(!e.target.closest?.('.menu'))$('.menu')?.rem
  const h=m.offsetHeight,w=Math.max(m.offsetWidth,r.width);m.style.cssText=`left:${r.left}px;top:${Math.max(8,Math.min(r.top,innerHeight-h-8))}px;width:${w}px`;
  anim(m,[{width:r.width+'px',height:r.height+'px',opacity:.4},{width:w+'px',height:h+'px',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.9,.2,1)'})});
 addEventListener('scroll',()=>$('.menu')?.remove(),true);
-if(location.hash==='#workout'){document.body.dataset.app='workout';$('#grid').innerHTML='<i class="sk"></i>'.repeat(6)}else{document.body.dataset.app='home';show('home');$('#home').innerHTML='<i class="sk"></i>'.repeat(4)}
-load().then(async()=>{await loadDraft();if(SES)$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='ses'))},()=>{$('#grid').innerHTML='<p class="note bad" style="grid-column:1/-1">Can’t reach the data server. Run <b>npm.cmd start</b> in this folder, then open http://localhost:8765</p>'}).then(()=>{route();sync();reveal();$$('#home>.pane').forEach((p,i)=>anim(p,[{opacity:0,filter:'blur(10px)'},{opacity:1,filter:'blur(0)'}],{duration:500,delay:i*90,fill:'backwards'}))});
+let wkJob=null;
+function wkLoad(){return wkJob||=load().then(async()=>{
+ await loadDraft();window.wkReady=true;
+ if(SES&&$('nav .on').dataset.v==='dash')$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='ses'));
+ const a=document.body.dataset.app;
+ if(a==='workout')route();else if(a==='home'){const c=$('#home .wk1');if(c)c.outerHTML=wkCard();paint()}
+},()=>{wkJob=null;$('#grid').innerHTML='<p class="note bad" style="grid-column:1/-1">Can’t reach the data server. Run <b>npm.cmd start</b> in this folder, then open http://localhost:8765</p>'})}
+route();sync();reveal();$$('#home>.pane').forEach((p,i)=>anim(p,[{opacity:0,filter:'blur(10px)'},{opacity:1,filter:'blur(0)'}],{duration:500,delay:i*90,fill:'backwards'}));
+wkLoad();
 document.head.insertAdjacentHTML('beforeend',`<style>
 :root{--t-fast:.12s;--t-mid:.2s;--t-slow:.36s;--e-out:cubic-bezier(.2,.8,.2,1);--e-spring:cubic-bezier(.3,1.4,.5,1)}
 :where(button,.btn,summary){transition:background-color var(--t-mid) var(--e-out),border-color var(--t-mid) var(--e-out),color var(--t-mid) var(--e-out),box-shadow var(--t-mid) var(--e-out),filter var(--t-mid) var(--e-out),opacity var(--t-mid) var(--e-out),scale var(--t-fast) var(--e-out),translate var(--t-mid) var(--e-out)}
@@ -244,10 +267,25 @@ function moView(){
 }
 addEventListener('hashchange',moView);
 $('#nav').addEventListener('click',e=>{if(e.target.closest('button'))moView()});
-new MutationObserver(()=>{if(R)return;$$('#grid>.tile').forEach(t=>{if(t.getBoundingClientRect().top>innerHeight){t.classList.add('mo-wait');moSeen.observe(t)}})}).observe($('#grid'),{childList:true});
+let popIO;
+function popWhenSeen(){
+ popIO?.disconnect();popIO=null;
+ const t0=performance.now(),w=$('#grid .heatw');if(!w)return;
+ const box=w.getBoundingClientRect(),l=Math.max(0,box.left)-40,r=Math.min(innerWidth,box.right)+40;
+ const off=$$('#grid .heat .h').filter(c=>{const q=c.getBoundingClientRect();return q.right<l||q.left>r||q.top>innerHeight+40||q.bottom<-40});
+ if(!off.length)return;
+ popIO=new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting)return;
+  const c=e.target;popIO.unobserve(c);
+  c.style.animation='';c.style.animationDelay=`calc(var(--w)*18ms + .5s - ${performance.now()-t0}ms)`;
+ }));
+ off.forEach(c=>{c.style.animation='none';popIO.observe(c)});
+}
+new MutationObserver(()=>{if(R)return;$$('#grid>.tile').forEach(t=>{if(t.getBoundingClientRect().top>innerHeight){t.classList.add('mo-wait');moSeen.observe(t)}});popWhenSeen()}).observe($('#grid'),{childList:true});
 for(const id of['#todo','#home','#notes']){
  let had=null;
- new MutationObserver(()=>{
+ new MutationObserver(m=>{
+  if(m.every(x=>x.target.closest('#nt')))return;
   const els=$$(`${id} .row[data-id],${id} .nr[data-id]`),now=new Set(els.map(x=>x.dataset.id));
   if(had)rise(els.filter(x=>!had.has(x.dataset.id)),30,10);
   had=els.length||$(id).childElementCount?now:had;

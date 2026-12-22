@@ -5,7 +5,8 @@ try{T=JSON.parse(localStorage.getItem(TK))||[]}catch(e){}
 const D=s=>new Date(s+'T00:00:00Z'),I=d=>d.toISOString().slice(0,10),plus=(s,n)=>{const d=D(s);d.setUTCDate(d.getUTCDate()+n);return I(d)};
 const nice=s=>s===todayISO()?'Today':s===plus(todayISO(),1)?'Tomorrow':D(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
 const merge=(a,b)=>{const m=new Map();[...a,...b].forEach(t=>{const o=m.get(t.id);if(!o||t.u>=o.u)m.set(t.id,t)});return[...m.values()]};
-const keep=()=>{try{localStorage.setItem(TK,JSON.stringify(T));localStorage.setItem('liftlog.notes.v1',JSON.stringify(N));localStorage.setItem('liftlog.body.v1',JSON.stringify(B));localStorage.setItem('liftlog.work.v1',JSON.stringify(W))}catch(e){}};
+const stash=(k,v)=>{const s=JSON.stringify(v);if(localStorage.getItem(k)!==s)localStorage.setItem(k,s)};
+const keep=()=>{try{stash(TK,T);stash('liftlog.notes.v1',N);stash('liftlog.body.v1',B);stash('liftlog.work.v1',W)}catch(e){}};
 function put(t){t.u=Date.now();T=merge(T,[t]);keep();dirty=true;paint()}
 function step(r,s){
  if(r.u==='day')return plus(s,r.n);
