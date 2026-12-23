@@ -29,7 +29,15 @@ function gymToday(){
  try{
   if(!rows||!rows.length)return null;
   const now=dn(todayISO());
-  if(dset.has(now))return{gym:1,done:1,label:dayType[now]||'Workout',also:[]};
+  return dset.has(now)?{gym:1,done:1,label:dayType[now]||'Workout',also:[]}:gymOn(now);
+ }catch(e){return null}
+}
+function gymNext(){
+ const now=dn(todayISO());
+ for(let k=1;k<=4;k++){const g=gymOn(now+k);if(g)return g}
+ return null;
+}
+function gymOn(now){
   const last={};
   for(const d of days)if(GYM.includes(dayType[d])&&(!last[dayType[d]]||d>last[dayType[d]]))last[dayType[d]]=d;
   const able=GYM.filter(g=>last[g]===undefined||now-last[g]>=4);
@@ -37,7 +45,6 @@ function gymToday(){
   let latest=null;for(const g of GYM)if(last[g]!==undefined&&(latest===null||last[g]>last[latest]))latest=g;
   const first=latest?(GYM.indexOf(latest)+1)%3:0,order=[0,1,2].map(i=>GYM[(first+i)%3]).filter(g=>able.includes(g));
   return{gym:1,done:0,label:order[0],also:order.slice(1)};
- }catch(e){return null}
 }
 const gymHtml=g=>`<div class="row gym${g.done?' dn':''}" data-gym><input type="checkbox" disabled aria-label="Gym: ticks itself when a workout is finished"${g.done?' checked':''}><div tabindex="0">Gym: ${esc(g.label)}${g.also.length?`<small><i>Could also train: ${g.also.join(', ')}</i></small>`:''}</div></div>`;
 // A task carries on to the next day (and the next...) while it is not done, unless it was set to "do not carry over" (carry:false); older tasks have no setting and carry.

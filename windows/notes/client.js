@@ -84,7 +84,7 @@ function paintNotes(){
   if(n.body!==bodyOf(ed)||(n.html!=null&&cleanHtml(n.html)!==cleanHtml(ed.innerHTML))){const p=caretOffset(ed);ntSet(ed,n);cmdPaint(ed);if(p!=null)setCaret(ed,p)}
   return}
  if(n){
-  $('#notes').innerHTML=`<div class="fl"><button class="npill" data-back title="All notes (Alt+${ak('note-all')})" aria-keyshortcuts="Alt+${ak('note-all')}"><span aria-hidden="true">\u2039</span> All notes</button><span class="g"></span></div><div id="nt" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start typing" data-id="${esc(n.id)}" autocorrect="off" spellcheck="true"></div>`;
+  $('#notes').innerHTML=`<div class="fl"><button class="npill" data-back title="All notes (Alt+${ak('note-all')})" aria-keyshortcuts="Alt+${ak('note-all')}"><span aria-hidden="true">\u2039</span> All notes</button><span class="g"></span><button class="npill npill-del" data-del title="Delete note (Alt+${ak('note-del')})" aria-keyshortcuts="Alt+${ak('note-del')}">Delete</button></div><div id="nt" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start typing" data-id="${esc(n.id)}" autocorrect="off" spellcheck="true"></div>`;
   const e=$('#nt');ntSet(e,n);cmdPaint(e);wkoSoon();nfShow(true);return}
  nid=null;nfShow(false);hlClear();cmHide();tcHide();
  $('#notes').innerHTML=`<h2>Notes</h2><input class="fi" id="nq" type="search" placeholder="Search" value="${esc(nq)}"><div id="nl">${noteList()}</div><p class="sub nkh">Shortcuts: ${ALT_DEFS.filter(d=>d.scope==='notes').map(d=>`Alt+${altKey(d)} ${d.name.toLowerCase()}`).join(' \u00b7 ')} \u00b7 tap Alt on its own to see them all</p><button class="btn fab" data-new aria-label="New note" title="New note (Alt+${ak('note-new')})" aria-keyshortcuts="Alt+${ak('note-new')}">✎ New</button>`;
@@ -127,7 +127,6 @@ function listAuto(ed){
 function listCarry(ed){
  const c=caretBlock(ed);if(!c)return;
  const p=c.previousElementSibling,has=x=>x&&x.getAttribute&&x.getAttribute('data-l');
- if(p&&!isHead(p)&&(has(p)||p.getAttribute('data-f')==='i')&&noText(p)&&noText(c)){for(const a of ['data-l','data-n','data-c','data-f'])p.removeAttribute(a);c.remove();if(!p.firstChild)p.append(document.createElement('br'));putCaret(p,0);renumber(ed);return}
  if(noText(c)&&c.querySelector('span[data-h]')){c.innerHTML='<br>';putCaret(c,0)}
  if(p){
   if(noText(c))c.removeAttribute('data-c');else if(noText(p))p.removeAttribute('data-c');
@@ -222,7 +221,7 @@ const CMD_DEFS=[
  {n:'timer',d:'Countdown: timer "14:30", "14:30:05" or "25th 14:30"',fill:'timer ""',back:1},
  {n:'wko-upload',d:'Upload workouts: wko-upload ** data **',fill:'wko-upload ** ',back:0},
  {n:'wko-backups',d:'Workbook backups'},
- {n:'version-change',d:'Set the app version: version-change "1.2"',fill:'version-change ""',back:1}];
+ {n:'version-change',d:'Set the app version on all devices: version-change "1.2"',fill:'version-change ""',back:1}];
 const CMD_NAMES=CMD_DEFS.map(d=>d.n);
 const WKO_ISSUE='\u26a0 wko-upload: ',WKO_WARN='\u26a0 wko-upload (warning): ',isIssue=t=>t.startsWith(WKO_ISSUE)||t.startsWith(WKO_WARN);
 const ccRx=()=>cmdChar().replace(/[\\^$.*+?()[\]{}|\/]/g,'\\$&');
@@ -631,8 +630,6 @@ const tmFmt=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),p=v=>String(v
 function timersTick(){
  for(const el of document.querySelectorAll('#nt [data-t]')){
   const left=+el.getAttribute('data-t')-Date.now();
-  const td=el.closest('td');
-  if(td){const t=td.closest('table'),col=t.querySelectorAll('col')[td.cellIndex];requestAnimationFrame(()=>{const w=parseFloat(col?.style.width),d=el.offsetWidth+24-w;if(d>0){col.style.width=w+d+'px';t.style.width=parseFloat(t.style.width)+d+'px'}})}
   if(left<=0){if(!el.hasAttribute('data-d'))el.setAttribute('data-d','1');if(el.getAttribute('data-c')!=='Complete')el.setAttribute('data-c','Complete')}
   else{const c=tmFmt(left);if(el.getAttribute('data-c')!==c)el.setAttribute('data-c',c);if(el.hasAttribute('data-d'))el.removeAttribute('data-d')}}
 }
@@ -926,17 +923,3 @@ new MutationObserver(noteLayout).observe($('#notes'),{childList:true});
 new MutationObserver(noteLayout).observe(document.body,{attributes:true,attributeFilter:['data-app']});
 if(window.visualViewport){visualViewport.addEventListener('resize',noteFit);visualViewport.addEventListener('scroll',noteFit)}
 $('#notes').addEventListener('focusout',e=>{if(e.target.id==='nt')setTimeout(()=>{if(!document.activeElement?.closest('#nt')){scrollTo(0,0);noteFit()}},80)});
-
-function noteBin(id){const m=N.find(x=>x.id===id);if(!m||!confirm('Delete this note?'))return;m.x=1;m.u=Date.now();dirty=true;keep();toast('Note deleted');paintNotes()}
-let swAt=null,swDone=false;
-const swShut=()=>{$$('.nbin').forEach(b=>b.remove());$$('.nr').forEach(r=>r.style.translate='')};
-$('#notes').addEventListener('contextmenu',e=>{const r=e.target.closest('.nr');if(!r)return;e.preventDefault();if(!matchMedia('(pointer:fine)').matches)return;
- $('.menu')?.remove();const m=make('div','menu',document.body),b=make('button','',m);b.type='button';b.textContent='Delete';b.onclick=()=>{m.remove();noteBin(r.dataset.id)};
- m.style.cssText=`left:${Math.min(e.clientX,innerWidth-150)}px;top:${Math.min(e.clientY,innerHeight-60)}px;width:140px`});
-$('#notes').addEventListener('touchstart',e=>{swDone=false;if(e.target.closest('.nbin'))return;const r=e.target.closest('.nr'),t=e.touches[0];swShut();swAt=r&&{r,x:t.clientX,y:t.clientY}},{passive:true});
-$('#notes').addEventListener('touchmove',e=>{if(!swAt)return;const t=e.touches[0],dx=t.clientX-swAt.x;if(!swDone&&Math.abs(t.clientY-swAt.y)>Math.abs(dx)){swAt=null;return}if(dx>10){swDone=true;swAt.r.style.translate=Math.min(dx,64)+'px 0'}},{passive:true});
-$('#notes').addEventListener('touchend',()=>{if(!swAt||!swDone){swAt=null;return}const r=swAt.r;swAt=null;
- if(parseFloat(r.style.translate)<40){r.style.translate='';return}
- r.style.translate='64px 0';const b=make('button','nbin',r.parentElement);b.type='button';b.setAttribute('aria-label','Delete note');b.textContent='🗑️';b.style.cssText=`top:${r.offsetTop}px;height:${r.offsetHeight}px`;b.onclick=()=>noteBin(r.dataset.id)});
-$('#notes').addEventListener('click',e=>{if(swDone&&e.target.closest('.nr')){e.stopPropagation();e.preventDefault();swDone=false}},true);
-document.head.insertAdjacentHTML('beforeend','<style>.ng{position:relative}.nr{touch-action:pan-y;-webkit-touch-callout:none;user-select:none}.nbin{position:absolute;left:0;width:64px;border:0;background:#b42318;font-size:22px}#home>.pane{overflow:hidden!important}@media(max-width:700px){#home>[data-card=todo]{max-height:340px}}</style>');

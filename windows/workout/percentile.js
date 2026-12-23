@@ -104,40 +104,41 @@ function score(name, p) {
   }
   scores.set(ck, sc); return sc;
 }
-const points = (name, pts) => pts.map(p => { const sc = score(name, p); return sc && { ...p, v: sc.pct, sc }; }).filter(Boolean);
-const pctText = p => p < 0.1 ? '<0.1' : p > 99.9 ? '>99.9' : p.toFixed(1);
+const entered = p => p.py == null ? p : { t: p.t, y: p.py };
+const points = (name, pts) => pts.map(p => { const sc = score(name, entered(p)); return sc && { ...p, v: sc.pct, sc }; }).filter(Boolean);
+const pctText = p => p < 0.01 ? '<0.01' : p > 99.99 ? '>99.99' : p.toFixed(2);
 const catIdx = (thr, x) => thr.filter(t => x >= t).length;
-const sgn = v => (v < 0 ? '\u2212' : '+') + Math.abs(v).toFixed(1);
+const sgn = v => (v < 0 ? '\u2212' : '+') + Math.abs(v).toFixed(2);
 
 const PG = Array.from({ length: 81 }, (_, i) => 0.001 + i * (0.998 / 80));
 function nice(raw) { const k = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / k; return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * k; }
 function miniChart(sc, W = 250, H = 118) {
-  const m = { l: 30, r: 8, t: 8, b: 22 }, iw = W - m.l - m.r, ih = H - m.t - m.b, d = sc.d, thr = d.thr, xs = PG.map(d.quantile);
+  const m = { l: 44, r: 8, t: 8, b: 22 }, iw = W - m.l - m.r, ih = H - m.t - m.b, d = sc.d, thr = d.thr, xs = PG.map(d.quantile);
   const lo = xs[0], hi = xs.at(-1), pad = (hi - lo) * 0.04;
   let x0 = sc.shift ? lo - pad : Math.max(0, lo - pad), x1 = hi + pad;
   const span = x1 - x0; x0 = Math.min(x0, sc.x - span * 0.05); x1 = Math.max(x1, sc.x + span * 0.05);
-  const sx = x => m.l + (x - x0) / (x1 - x0) * iw, sy = p => m.t + ih - p / 100 * ih, num = v => Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10;
+  const sx = x => m.l + (x - x0) / (x1 - x0) * iw, sy = p => m.t + ih - p / 100 * ih, num = v => v.toFixed(2);
   let s = `<svg class="pcm" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Strength distribution for this date">`;
   const edges = [x0, ...thr, x1];
   for (let i = 0; i < 6; i++) { const a = Math.max(sx(edges[i]), m.l), b = Math.min(sx(edges[i + 1]), m.l + iw); if (b > a) s += `<rect x="${a.toFixed(1)}" y="${m.t}" width="${(b - a).toFixed(1)}" height="${ih}" fill="${BAND[i]}" opacity=".27"/>`; }
-  const step = nice((x1 - x0) / 4);
+  const step = nice((x1 - x0) / (W < 200 ? 3 : 4));
   for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) { const X = sx(v); s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${m.t}" y2="${m.t + ih}" class="g2"/><text x="${X.toFixed(1)}" y="${H - 8}" text-anchor="middle">${num(v)}</text>`; }
-  [0, 50, 100].forEach(p => { s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${sy(p)}" y2="${sy(p)}" class="g2"/><text x="${m.l - 5}" y="${sy(p) + 3}" text-anchor="end">${p}%</text>`; });
+  [0, 50, 100].forEach(p => { s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${sy(p)}" y2="${sy(p)}" class="g2"/><text x="${m.l - 5}" y="${sy(p) + 3}" text-anchor="end">${p.toFixed(2)}%</text>`; });
   s += `<path d="M${xs.map((x, i) => `${sx(x).toFixed(1)},${sy(PG[i] * 100).toFixed(1)}`).join('L')}" fill="none" stroke="${C.pct}" stroke-width="2" stroke-linejoin="round"/>`;
   thr.forEach((t, i) => { s += `<circle cx="${sx(t).toFixed(1)}" cy="${sy(B.P[i] * 100).toFixed(1)}" r="2.6" fill="${BAND[i + 1]}" stroke="#0c1812" stroke-width="1"/>`; });
   const X = sx(sc.x), Y = sy(sc.pct);
   s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${m.t}" y2="${m.t + ih}" stroke="#fff" stroke-dasharray="4 3" opacity=".85"/><line x1="${m.l}" x2="${X.toFixed(1)}" y1="${Y.toFixed(1)}" y2="${Y.toFixed(1)}" stroke="#fff" stroke-dasharray="2 3" opacity=".5"/><circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="4.5" fill="#fff" stroke="${BAND[catIdx(thr, sc.x)]}" stroke-width="2.5"/>`;
   return s + '</svg>';
 }
-function tipHtml(name, p) {
-  const sc = score(name, p); if (!sc) return '';
-  const ck = `${key(name)}|${link(name).cache.savedAt}|${dobNow()}|${p.t}|${p.y}`;
-  let chart = minis.get(ck); if (!chart) minis.set(ck, chart = miniChart(sc));
+function tipHtml(name, point, small) {
+  const p = entered(point), sc = score(name, p); if (!sc) return '';
+  const ck = `${key(name)}|${link(name).cache.savedAt}|${dobNow()}|${p.t}|${p.y}|${!!small}`;
+  let chart = minis.get(ck); if (!chart) minis.set(ck, chart = small ? miniChart(sc, 164, 60) : miniChart(sc));
   const ci = catIdx(sc.d.thr, sc.x), st = sc.d.status, off = [st.age === 'extrapolated' ? 'age' : '', st.bw === 'extrapolated' ? 'bodyweight' : ''].filter(Boolean);
   return `<span class="pcw"><span class="ph"><b style="color:${C.pct}">Percentile ${pctText(sc.pct)}</b><b style="color:${BAND[ci]}">${NAMES[ci]}</b></span>` +
-    `<span class="pb">${fNum(sc.bw, 1)} kg \u00b7 ${sc.h.toFixed(2)} in \u00b7 age ${ageText(sc.age)}</span>` +
-    (sc.added ? `<span class="pb">Scored on added weight: ${sgn(sc.x)} kg est. 1RM</span>` : '') +
-    (sc.conv ? `<span class="pb">Bodyweight exercise: scored on total load (bodyweight + added weight)</span>` : '') +
+    `<span class="pb">${fNum(sc.bw, 2)} kg \u00b7 ${sc.h.toFixed(2)} in \u00b7 age ${ageText(sc.age)}</span>` +
+    (sc.added && !small ? `<span class="pb">Scored on added weight: ${sgn(sc.x)} kg est. 1RM</span>` : '') +
+    (sc.conv && !small ? `<span class="pb">Bodyweight exercise: scored on total load (bodyweight + added weight)</span>` : '') +
     chart + (off.length ? `<span class="pcx">${off.join(' and ')} outside the published range, extrapolated</span>` : '') + '</span>';
 }
 
@@ -147,7 +148,7 @@ function sessionHtml(name, p) {
   const sc = score(name, p); if (!sc) return '';
   const ci = catIdx(sc.d.thr, sc.x), st = sc.d.status, off = [st.age === 'extrapolated' ? 'age' : '', st.bw === 'extrapolated' ? 'bodyweight' : ''].filter(Boolean);
   return `<div class="pcs"><div class="ph"><b style="color:${C.pct}">Percentile ${pctText(sc.pct)}</b><b style="color:${BAND[ci]}">${NAMES[ci]}</b></div>` +
-    `<div class="pb">${fNum(sc.bw, 1)} kg \u00b7 age ${ageText(sc.age)}${sc.added ? ` \u00b7 added weight ${sgn(sc.x)} kg` : ''}${off.length ? ' \u00b7 extrapolated' : ''}</div>` +
+    `<div class="pb">${fNum(sc.bw, 2)} kg \u00b7 age ${ageText(sc.age)}${sc.added ? ` \u00b7 added weight ${sgn(sc.x)} kg` : ''}${off.length ? ' \u00b7 extrapolated' : ''}</div>` +
     miniChart(sc, 340, 118) + '</div>';
 }
 function menuClose() {
@@ -159,7 +160,7 @@ function menuOpen(btn, ev) {
   if (menu && menu.btn === btn) return;
   menuClose();
   const m = document.createElement('div'); m.className = 'xmenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', name + ' options');
-  m.innerHTML = `<button type="button" role="menuitem" data-m="name">Change name</button><button type="button" role="menuitem" data-m="pct">${linked(name) ? 'Percentile scoring \u2713' : 'Add percentile scoring'}</button><button type="button" role="menuitem" data-m="note">${noteFor(name) ? 'Edit note' : 'Add note'}</button>`;
+  m.innerHTML = `<button type="button" role="menuitem" data-m="name">Change name</button><button type="button" role="menuitem" data-m="pct">${linked(name) ? 'Percentile scoring \u2713' : 'Add percentile scoring'}</button><button type="button" role="menuitem" data-m="note">${noteFor(name) ? 'Edit note' : 'Add note'}</button>` + (isBW(name) ? '' : `<button type="button" role="menuitem" data-m="base">${baseFor(name) ? 'Edit machine weight' : 'Add machine weight'}</button>`);
   document.body.append(m);
   const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, atPoint = ev && (ev.clientX || ev.clientY);
   const x = atPoint ? ev.clientX : r.left, y = atPoint ? ev.clientY : r.bottom + 6;
@@ -173,6 +174,7 @@ function menuOpen(btn, ev) {
     const b = e.target.closest('button'); if (!b) return; menuClose();
     if (b.dataset.m === 'name') xrOpen({ name });
     else if (b.dataset.m === 'pct') linkDialog(name);
+    else if (b.dataset.m === 'base') baseDialog(name);
     else noteDialog(name);
   };
   m.querySelector('button').focus({ preventScroll: true });
@@ -191,6 +193,19 @@ function noteDialog(name) {
   const inp = d.querySelector('#pcnote'), ok = d.querySelector('.btn.good');
   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
   d.addEventListener('close', () => { if (d.returnValue !== 'ok') return; noteSave(name, inp.value.trim().replace(/\s+/g, ' ')); if (cur && cur.e === name) paintTitle(name); });
+  d.showModal(); inp.focus(); inp.select();
+}
+function baseDialog(name) {
+  const was = baseFor(name);
+  const d = openDialog(`<form method="dialog"><h3>Base machine weight</h3><p class="sub">${esc(name)}: the weight of the machine itself, such as an empty sled. It is added to your lift to work out the 1-rep max, then taken off again. Percentiles ignore it.</p>
+    <input class="fi" id="pcbase" type="number" step="any" min="0" inputmode="decimal" placeholder="0.00" aria-label="Base machine weight in kg" value="${was ? was.toFixed(2) : ''}">
+    <div class="fl">${was ? '<button class="btn alt" value="rm" formnovalidate>Remove</button>' : ''}<span class="g"></span><button class="btn alt" value="no" formnovalidate>Cancel</button><button class="btn good" value="ok">Save</button></div></form>`);
+  const inp = d.querySelector('#pcbase'), ok = d.querySelector('.btn.good');
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
+  d.addEventListener('close', () => {
+    if (d.returnValue !== 'ok' && d.returnValue !== 'rm') return;
+    baseSave(name, d.returnValue === 'rm' ? 0 : Math.max(0, r2(+inp.value || 0))); baseRefresh();
+  });
   d.showModal(); inp.focus(); inp.select();
 }
 function normalize(raw) {
@@ -285,52 +300,72 @@ function calcShow() {
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mo = clamp(Math.floor(ageAt(today) * 12), 156, 216), bw = clamp(meas().at(-1).w, 47, 80);
     const field = (label, id, attrs) => `<label>${label}<input class="fi" id="pw-${id}" ${attrs}></label>`;
     const card = (cls, title, body) => `<section class="pane ${cls}"><h3>${title}</h3>${body}</section>`;
-    root.innerHTML = card('pw5', 'Your lift', `<div class="pw-form"><div class="all pw-pick"><label>Linked exercise, or a Strength Level name or link<input class="fi" id="pw-slug" value="bench-press" autocapitalize="off" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="pw-menu"></label><div class="pw-menu" id="pw-menu" role="listbox" hidden></div></div>
+    root.innerHTML = card('pw5', 'Your lift', `<div class="pw-form"><div class="all pw-pick"><span class="pw-lb">Exercise</span><button type="button" class="fi pw-sel" id="pw-sel" aria-haspopup="listbox" aria-expanded="false" aria-controls="pw-menu"><b></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="pw-cust" id="pw-cust" hidden><input class="fi" id="pw-slug" placeholder="Name or Strength Level link" aria-label="Custom exercise name or Strength Level link" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go"><button type="button" class="btn alt" id="pw-back">List</button></div><div class="pw-menu" id="pw-menu" role="listbox" hidden></div></div>
       <button class="btn" id="pw-go">Calculate</button><button class="btn alt" id="pw-re">Refresh online</button><p class="sub all" id="pw-msg" role="status"></p>
       ${field('Age: years', 'y', `type="number" min="13" max="18" value="${Math.floor(mo / 12)}"`)}${field('Age: months', 'm', `type="number" min="0" max="11" value="${mo % 12}"`)}
-      ${field('Bodyweight (kg)', 'bw', `type="number" min="47" max="80" step="0.1" value="${bw.toFixed(1)}"`)}${field('<span id="pw-ll">Lift (kg)</span>', 'w', 'type="number" min="0.5" step="0.5" value="60"')}
+      ${field('Bodyweight (kg)', 'bw', `type="number" min="47" max="80" step="0.01" value="${bw.toFixed(2)}"`)}${field('<span id="pw-ll">Lift (kg)</span>', 'w', 'type="number" min="0.5" step="0.5" value="60.00"')}
       ${field('Repetitions', 'r', 'type="number" min="1" max="30" value="1"')}<label>1RM formula<select class="fi" id="pw-f"><option value="wathan">Wathan</option><option value="epley">Epley</option><option value="brzycki">Brzycki</option></select></label></div>`)
       + card('pw7', 'Result', '<div id="pw-res"></div>')
       + card('pw12', 'Strength distribution', '<div id="pw-chart"></div><p class="sub" id="pw-read">Hover or tap the chart to read off percentiles.</p>')
       + card('pw6', 'Strength standards', '<div id="pw-std"></div>')
       + card('pw6', 'Reliability and limits', '<div id="pw-rel" class="sub"></div>');
     CW = {};
-    root.oninput = root.onchange = e => { if (e.target.id !== 'pw-slug') calcPaint(); };
+    root.oninput = root.onchange = e => { const t = e.target; if (e.type === 'change' && (t.id === 'pw-bw' || t.id === 'pw-w') && t.value) t.value = (+t.value).toFixed(2); if (t.id !== 'pw-slug') calcPaint(); };
     $('#pw-go').onclick = () => calcLoad(false); $('#pw-re').onclick = () => calcLoad(true);
     pickSetup();
     new ResizeObserver(() => calcChart()).observe($('#pw-chart'));
     calcLoad(false);
   } else calcPaint();
 }
+const LAST_LS = 'liftlog.pctcalc.last.v1';
+const lastPick = () => { try { return JSON.parse(localStorage.getItem(LAST_LS)); } catch (e) { return null; } };
+const recentCount = k => new Set((rows || []).filter(r => key(r.e) === k && r.d > today - 92).map(r => r.d)).size;
 function linkedList() {
   const known = knownNames();
-  return Object.keys(getStore().links).map(k => ({ k, name: known.get(k) || k.replace(/^./, c => c.toUpperCase()), rec: link(k) }))
-    .filter(x => x.rec).sort((a, b) => a.name.localeCompare(b.name));
+  return Object.keys(getStore().links).map(k => ({ k, name: known.get(k) || k.replace(/^./, c => c.toUpperCase()), rec: link(k), n: recentCount(k) }))
+    .filter(x => x.rec).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+}
+const pickList = () => { const l = linkedList(); return l.length ? l : [{ name: 'Bench Press' }]; };
+const pickLabel = v => (v.match(/strength-standards\/([a-z0-9-]+)/i)?.[1] || v).replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+function pickShow(v) {
+  $('#pw-slug').value = v; $('#pw-sel b').textContent = pickLabel(v);
+  $('#pw-cust').hidden = true; $('#pw-sel').hidden = false;
+}
+function pickStart() {
+  const last = lastPick(), list = pickList();
+  return last?.v && (last.custom || list.some(x => key(x.name) === key(last.v))) ? last.v : list[0].name;
 }
 function pickSetup() {
-  const inp = $('#pw-slug'), box = $('#pw-menu');
-  let shown = [], at = 0;
-  const hide = () => { box.hidden = true; inp.setAttribute('aria-expanded', 'false'); };
-  const mark = () => [...box.children].forEach((b, i) => b.classList.toggle('on', i === at));
-  const show = filter => {
-    const q = filter ? key(inp.value) : '';
-    shown = linkedList().filter(x => !q || key(x.name).includes(q)); at = 0;
-    if (!shown.length) return hide();
-    box.innerHTML = shown.map((x, i) => `<button type="button" role="option" tabindex="-1" data-i="${i}"><b>${esc(x.name)}</b><span>${esc(x.rec.cache.meta.exercise)}</span></button>`).join('');
-    box.hidden = false; inp.setAttribute('aria-expanded', 'true'); mark();
+  const sel = $('#pw-sel'), inp = $('#pw-slug'), box = $('#pw-menu'), wrap = sel.parentElement;
+  let shown = [];
+  const hide = () => { box.hidden = true; sel.setAttribute('aria-expanded', 'false'); };
+  const open = () => {
+    shown = pickList();
+    box.innerHTML = shown.map((x, i) => { const on = key(x.name) === key(inp.value); return `<button type="button" role="option" aria-selected="${on}" data-i="${i}"${on ? ' class="on"' : ''}><b>${esc(x.name)}</b><span>${esc(x.rec ? x.rec.cache.meta.exercise : '')}</span></button>`; }).join('') +
+      '<button type="button" role="option" aria-selected="false" class="pw-add" data-custom><b>Custom</b><span>Name or link</span></button>';
+    box.hidden = false; sel.setAttribute('aria-expanded', 'true');
   };
-  const choose = i => { inp.value = shown[i].name; hide(); inp.blur(); calcLoad(false); };
-  inp.onfocus = () => { show(false); setTimeout(() => inp.select(), 0); };
-  inp.onclick = () => { if (box.hidden) show(false); };
-  inp.oninput = () => show(true);
-  inp.onblur = hide;
+  sel.onclick = () => box.hidden ? open() : hide();
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; hide();
+    if (b.dataset.custom !== undefined) { sel.hidden = true; $('#pw-cust').hidden = false; inp.value = ''; inp.focus(); return; }
+    pickShow(shown[+b.dataset.i].name); calcLoad(false);
+  };
+  $('#pw-back').onclick = () => { pickShow(pickStart()); open(); };
   inp.onkeydown = e => {
-    if (!box.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length; mark(); }
-    else if (e.key === 'Escape') hide();
-    else if (e.key === 'Enter') { e.preventDefault(); if (!box.hidden && !/[/]/.test(inp.value)) choose(at); else { hide(); calcLoad(false); } }
+    if (e.key === 'Enter') { e.preventDefault(); inp.blur(); calcLoad(false); }
+    else if (e.key === 'Escape') { pickShow(pickStart()); sel.focus(); }
   };
-  box.onmousedown = e => e.preventDefault();
-  box.onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(+b.dataset.i); };
+  wrap.onkeydown = e => {
+    if (box.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); hide(); sel.focus(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const all = [...box.children], i = all.indexOf(document.activeElement), step = e.key === 'ArrowDown' ? 1 : -1;
+    all[i < 0 ? 0 : (i + step + all.length) % all.length].focus();
+  };
+  addEventListener('pointerdown', e => { if (!box.hidden && !wrap.contains(e.target)) hide(); }, true);
+  pickShow(pickStart());
 }
 async function calcLoad(force) {
   const msg = $('#pw-msg'), typed = $('#pw-slug').value.trim(), mine = linkedList().find(x => key(x.name) === key(typed)), raw = mine ? mine.rec.url : typed.toLowerCase();
@@ -345,6 +380,7 @@ async function calcLoad(force) {
       try { localStorage.setItem(CALC_LS + slug, JSON.stringify(c)); } catch (e) {}
     }
     CW = { c, url, eng: engineOf(c) };
+    if (typed) { try { localStorage.setItem(LAST_LS, JSON.stringify({ v: typed, custom: !mine })); } catch (e) {} pickShow(typed); }
     msg.textContent = `Showing ${c.meta.exercise}.`;
     $('#pw-ll').textContent = c.meta.bodyweightRelative ? 'Total load, bodyweight + added (kg)' : `${c.meta.exercise} (kg)`;
     calcPaint();
@@ -355,39 +391,39 @@ function calcPaint() {
   if (!CW?.eng) return;
   const v = id => +$('#pw-' + id).value, y = v('y'), mo = v('m'), age = y + mo / 12, bw = v('bw'), w = v('w'), r = Math.round(v('r')), f = $('#pw-f').value;
   if (!(age >= 13 && age <= 18 && mo >= 0 && mo <= 11 && bw >= 47 && bw <= 80 && w > 0 && r >= 1 && r <= 30)) { CW.d = null; $('#pw-res').innerHTML = '<p class="note warn">Enter age 13 to 18 (months 0 to 11), bodyweight 47 to 80 kg, a positive lift and 1 to 30 reps.</p>'; return; }
-  const d = CW.eng.dist(age, bw), x = r === 1 ? w : f === 'wathan' ? e1rm(w, r) : CW.eng.e1rm(w, r, f), p = d.cdf(x) * 100, ci = catIdx(d.thr, x), kg = n => n.toFixed(1) + ' kg';
+  const d = CW.eng.dist(age, bw), x = r === 1 ? w : f === 'wathan' ? e1rm(w, r) : CW.eng.e1rm(w, r, f), p = d.cdf(x) * 100, ci = catIdx(d.thr, x), kg = n => n.toFixed(2) + ' kg';
   Object.assign(CW, { d, x, p });
   const lv = [5, 20, 50, 80, 95], stops = [0, ...lv, 100];
-  const next = B.CATS.map((n, i) => i < ci ? '' : `<div class="pw-row"><span style="color:${BAND[i + 1]}">${n} (${lv[i]}th)</span><span>${kg(d.thr[i])} <small>+${(d.thr[i] - x).toFixed(1)}</small></span></div>`).join('');
+  const next = B.CATS.map((n, i) => i < ci ? '' : `<div class="pw-row"><span style="color:${BAND[i + 1]}">${n} (${lv[i]}th)</span><span>${kg(d.thr[i])} <small>+${(d.thr[i] - x).toFixed(2)}</small></span></div>`).join('');
   const warn = [r > 10 && '1RM formulas are unreliable above about 10 reps.', (p < 5 || p > 95) && 'Beyond the 5th to 95th anchors, so the percentile is extrapolated.'].filter(Boolean);
   $('#pw-res').innerHTML = `<div class="big" style="--c:${C.pct}">${pctText(p)}<small>percentile</small></div><span class="pw-cat" style="background:${BAND[ci]}">${NAMES[ci]}</span>
     <p class="sub">Estimated 1RM ${kg(x)} at ${y} y ${mo} m and ${kg(bw)}</p><div class="pw-track" style="background:linear-gradient(90deg,${BAND.map((c, i) => `${c} ${stops[i]}% ${stops[i + 1]}%`).join()})"><i style="left:${Math.min(99, p)}%"></i></div>
     ${next || '<p class="sub">Elite reached.</p>'}${warn.map(t => `<p class="note warn">${t}</p>`).join('')}`;
-  $('#pw-std').innerHTML = `<table class="pw-t"><tr><th>Percentile</th><th>Category</th><th>Required 1RM</th></tr>${B.CATS.map((n, i) => `<tr><td>${lv[i]}%</td><td style="color:${BAND[i + 1]}">${n}</td><td>${kg(d.thr[i])}</td></tr>`).join('')}</table>`;
+  $('#pw-std').innerHTML = `<table class="pw-t"><tr><th>Percentile</th><th>Category</th><th>Required 1RM</th></tr>${B.CATS.map((n, i) => `<tr><td>${lv[i].toFixed(2)}%</td><td style="color:${BAND[i + 1]}">${n}</td><td>${kg(d.thr[i])}</td></tr>`).join('')}</table>`;
   $('#pw-rel').innerHTML = `<p>Male lifters, reconstructed from <a href="${CW.url}" target="_blank" rel="noopener noreferrer">Strength Level\u2019s published standards</a>. An unofficial estimate, not checked against their live calculator. Results outside the 5th to 95th percentiles are extrapolations.</p>
-    <details><summary>Published data used (kg)</summary><table class="pw-t"><tr><th>BW</th>${B.CATS.map(n => `<th>${n.slice(0, 3)}</th>`).join('')}</tr>${CW.c.byBodyweight.map(row => `<tr>${row.map(n => `<td>${n}</td>`).join('')}</tr>`).join('')}</table></details>`;
+    <details><summary>Published data used (kg)</summary><table class="pw-t"><tr><th>BW</th>${B.CATS.map(n => `<th>${n.slice(0, 3)}</th>`).join('')}</tr>${CW.c.byBodyweight.map(row => `<tr>${row.map(n => `<td>${n.toFixed(2)}</td>`).join('')}</tr>`).join('')}</table></details>`;
   calcChart();
 }
 function calcChart() {
   const box = $('#pw-chart'), d = CW?.d, W = box?.clientWidth;
   if (!d || !W) return;
-  const H = 300, m = { l: 38, r: 10, t: 10, b: 26 }, xs = PG.map(d.quantile), x0 = Math.min(xs[0], CW.x) * 0.95, x1 = Math.max(xs.at(-1), CW.x) * 1.03;
+  const H = 300, m = { l: 56, r: 10, t: 10, b: 26 }, xs = PG.map(d.quantile), x0 = Math.min(xs[0], CW.x) * 0.95, x1 = Math.max(xs.at(-1), CW.x) * 1.03;
   const sx = x => m.l + (x - x0) / (x1 - x0) * (W - m.l - m.r), sy = p => H - m.b - p / 100 * (H - m.t - m.b), edges = [x0, ...d.thr, x1], step = nice((x1 - x0) / (W < 500 ? 4 : 8));
   let s = BAND.map((c, i) => `<rect x="${sx(edges[i])}" y="${m.t}" width="${Math.max(0, sx(edges[i + 1]) - sx(edges[i]))}" height="${H - m.t - m.b}" fill="${c}" opacity=".24"/>`).join('');
-  for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) s += `<text class="ax" x="${sx(v)}" y="${H - 8}" text-anchor="middle">${+v.toFixed(1)}</text>`;
-  for (let p = 0; p <= 100; p += 20) s += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${sy(p)}" y2="${sy(p)}"/><text class="ax" x="${m.l - 6}" y="${sy(p) + 4}" text-anchor="end">${p}%</text>`;
+  for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) s += `<text class="ax" x="${sx(v)}" y="${H - 8}" text-anchor="middle">${v.toFixed(2)}</text>`;
+  for (let p = 0; p <= 100; p += 20) s += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${sy(p)}" y2="${sy(p)}"/><text class="ax" x="${m.l - 6}" y="${sy(p) + 4}" text-anchor="end">${p.toFixed(2)}%</text>`;
   s += `<path d="M${xs.map((x, i) => `${sx(x)},${sy(PG[i] * 100)}`).join('L')}" fill="none" stroke="${C.pct}" stroke-width="3"/>`;
   s += d.thr.map((t, i) => `<circle cx="${sx(t)}" cy="${sy(B.P[i] * 100)}" r="5" fill="${BAND[i + 1]}"/>`).join('');
   s += `<line x1="${sx(CW.x)}" x2="${sx(CW.x)}" y1="${m.t}" y2="${H - m.b}" stroke="#fff" stroke-dasharray="5 4"/><circle cx="${sx(CW.x)}" cy="${sy(CW.p)}" r="7" fill="#fff" stroke="${C.pct}" stroke-width="3"/>`;
   box.innerHTML = `<svg width="${W}" height="${H}">${s}</svg>`;
-  box.onpointermove = box.onpointerdown = e => { const x = x0 + (e.clientX - box.getBoundingClientRect().left - m.l) / (W - m.l - m.r) * (x1 - x0); if (x >= x0 && x <= x1) $('#pw-read').textContent = `${x.toFixed(1)} kg is the ${pctText(d.cdf(x) * 100)} percentile`; };
+  box.onpointermove = box.onpointerdown = e => { const x = x0 + (e.clientX - box.getBoundingClientRect().left - m.l) / (W - m.l - m.r) * (x1 - x0); if (x >= x0 && x <= x1) $('#pw-read').textContent = `${x.toFixed(2)} kg is the ${pctText(d.cdf(x) * 100)} percentile`; };
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
 #calc.on{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;max-width:1240px;margin:0 auto;padding:8px 28px 48px;align-items:start}
 .pw5{grid-column:span 5;align-self:stretch}.pw7{grid-column:span 7;align-self:stretch}.pw6{grid-column:span 6}.pw12{grid-column:span 12}
 .pw-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pw-pick{position:relative}.pw-pick label{width:100%}
 .pw-menu{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;display:grid;gap:2px;max-height:260px;overflow:auto;padding:6px;border:1px solid #ffffff24;border-radius:14px;background:var(--t2);box-shadow:0 14px 40px #000a}.pw-menu[hidden]{display:none}
-.pw-menu button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}.pw-menu span{font-size:12px;color:var(--mute);text-align:right}.pw-menu button:hover,.pw-menu button.on{background:#d96cf226}.pw-form .all{grid-column:1/-1}.pw-form label{display:grid;gap:4px;min-width:0;align-content:end;font-size:12px;color:var(--mute)}.pw-form .fi{width:100%}
+.pw-menu button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}.pw-menu span{font-size:12px;color:var(--mute);text-align:right}.pw-menu button:hover,.pw-menu button.on{background:#d96cf226}.pw-menu button.pw-add{color:var(--pct);border-top:1px solid #ffffff1a}.pw-lb{display:block;margin-bottom:4px;font-size:12px;color:var(--mute)}.pw-sel{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font:inherit;text-align:left;color:var(--ink);cursor:pointer}.pw-sel[hidden]{display:none}.pw-sel b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.pw-sel svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.pw-cust{display:flex;gap:8px}.pw-cust[hidden]{display:none}.pw-cust .fi{flex:1;min-width:0}.pw-form .all{grid-column:1/-1}.pw-form label{display:grid;gap:4px;min-width:0;align-content:end;font-size:12px;color:var(--mute)}.pw-form .fi{width:100%}
 .pw-cat{display:inline-block;padding:4px 14px;border-radius:99px;color:#0c1812;font-weight:700}
 .pw-track{position:relative;height:10px;border-radius:9px;margin:16px 0}.pw-track i{position:absolute;top:-5px;width:4px;height:20px;border-radius:3px;background:#fff}
 .pw-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #ffffff14}.pw-row small{color:var(--mute)}
@@ -395,7 +431,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @media(max-width:860px){#calc.on{padding:4px 14px 24px}#calc>.pane{grid-column:1/-1}}
 </style>`);
 
-window.PCT = { reload: () => { store = null; flush(); }, calc: calcShow, C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge };
+window.PCT = { reload: () => { store = null; flush(); }, calc: calcShow, C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge, base: baseDialog };
 $$('#list button[data-e]').forEach(paintBadge);
 if (cur) { syncStrength(); paintHead(); draw(); }
 })();

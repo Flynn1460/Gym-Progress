@@ -3,9 +3,18 @@ const COL={Push:'#58a67d',Pull:'#66cdb1',Mixed:'#92d3af',Legs:'#cde58a'};
 const fSes=dateFormat({weekday:'short',day:'numeric',month:'short',year:'numeric'});
 let calScroll=0;
 const sameType=d=>{const t=dayType[d]||'Workout';return days.filter(x=>(dayType[x]||'Workout')===t)};
+function lastGain(){
+ const d=days.at(-1),prev=sameType(d).slice(-6,-1),gains=[],
+  best=(e,day,load)=>Math.max(0,...rowsFor(e).filter(r=>r.d===day&&(!load||r.w>0)).flatMap(r=>r.r.map(x=>load?e1x(e,r.w,x):x)));
+ for(const e of new Set((indexed().byDate.get(d)||[]).map(r=>r.e))){
+  const load=isLoad(e),now=best(e,d,load),old=prev.map(x=>best(e,x,load)).filter(v=>v>0);
+  if(now>0&&old.length)gains.push(now/(old.reduce((a,b)=>a+b,0)/old.length)-1);
+ }
+ return{type:dayType[d]||'Workout',n:prev.length,gain:gains.length?r2(gains.reduce((a,b)=>a+b,0)/gains.length*100):null};
+}
 function sessionHtml(d){
  const names=[...new Set((indexed().byDate.get(d)||[]).map(r=>r.e))];
- return names.map(n=>`<section class="xc compact sd-ex"><div class="xh"><span class="xname static" title="Double-click to rename">${esc(n)}</span><div class="compact-summary">${setsOn(n,d).map((x,i)=>`<span class="cset" aria-label="Set ${i+1}: ${x.w==null?'no weight':x.w===0?'bodyweight':x.w+' kg'}, ${x.r>0?x.r+' reps':'not done'}"><b>${fwx(n,x.w)}</b><i>${x.r>0?x.r:'\u2013'}</i></span>`).join('')}</div></div></section>`).join('');
+ return names.map(n=>`<section class="xc compact sd-ex"><div class="xh"><span class="xname static" title="Double-click to rename">${esc(n)}</span><div class="compact-summary">${setsOn(n,d).map((x,i)=>`<span class="cset" aria-label="Set ${i+1}: ${x.w==null?'no weight':x.w===0?'bodyweight':x.w.toFixed(2)+' kg'}, ${x.r>0?x.r+' reps':'not done'}"><b>${fwx(n,x.w)}</b><i>${x.r>0?x.r:'\u2013'}</i></span>`).join('')}</div></div></section>`).join('');
 }
 function dayInfo(d,dir=0){
  const cv=$('#cv'),sd=$('#sd');if(!cv||!sd||!dset.has(d))return;
@@ -83,7 +92,7 @@ function measure(){
  <label>Height <b id="ho">${c.h.toFixed(2)}</b> in<input class="sl" type="range" id="mh" min="${c.h}" max="${c.h+2}" step=".25" value="${c.h}"></label>
  <label>Weight <input class="fi" type="number" step="any" min="1" id="mw" value="${c.w.toFixed(2)}" required> kg<input class="sl" type="range" id="mr" min="${lo}" max="${lo+20}" step=".25" value="${c.w}" aria-label="Weight slider"></label>
  <div class="fl"><button class="btn" value="save">Save</button><button class="btn alt" value="no" formnovalidate>Cancel</button></div></form>`;
- dlg.oninput=e=>{const t=e.target;if(t.id==='mh')$('#ho').textContent=(+t.value).toFixed(2);if(t.id==='mr')$('#mw').value=(+t.value).toFixed(2);if(t.id==='mw')$('#mr').value=t.value};
+ dlg.oninput=e=>{const t=e.target;if(t.id==='mh')$('#ho').textContent=(+t.value).toFixed(2);if(t.id==='mr'){const f=$('#mw'),old=f.value;f.value=(+t.value).toFixed(2);ODO.input(f,old)}if(t.id==='mw')$('#mr').value=t.value};
  dlg.onchange=e=>{if(e.target.id==='mw'&&e.target.value)e.target.value=(+e.target.value).toFixed(2)};
  dlg.returnValue='';
  dlg.onclose=()=>{dlg.oninput=dlg.onchange=null;if(dlg.returnValue!=='save')return;B=merge(B,[{id:$('#md').value,w:+(+$('#mw').value).toFixed(2),h:+$('#mh').value,u:Date.now()}]);dirty=true;keep();sesNote='<div class="note ok">Measurements saved.</div>';paintSes();success();toast('Measurements saved')};
@@ -102,16 +111,16 @@ function syncStrength(){
 }
 const line=(pts,col,unit)=>`<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${col}"${pts.length>1?' class="pd"':''}><title>${dstr(p[2])}: ${p[3].toFixed(2)} ${unit}</title></circle>`).join('')}`;
 function series(data,X,h,col,unit,x){const v=data.map(p=>p[1]),lo=Math.min(...v),hi=Math.max(...v),Y=y=>h-36-(y-lo)/(hi-lo||1)*(h-62);
- return line(data.map(([d,y])=>[X(d),Y(y),d,y]),col,unit)+[...new Set([lo,(lo+hi)/2,hi])].map(y=>`<text x="${x}" y="${Y(y)+4}" fill="${col}" font-size="11">${y.toFixed(1)}</text>`).join('')}
+ return line(data.map(([d,y])=>[X(d),Y(y),d,y]),col,unit)+[...new Set([lo,(lo+hi)/2,hi])].map(y=>`<text x="${x}" y="${Y(y)+4}" fill="${col}" font-size="11">${y.toFixed(2)}</text>`).join('')}
 function bodyChart(){
  const all=meas(),box=$('#chart'),w=box.clientWidth,h=box.clientHeight;
  const latest=dn(all.at(-1).id),cut=window.progressRange==='year'?latest-365:window.progressRange==='3month'?latest-92:-Infinity;
  const m=all.filter(p=>dn(p.id)>=cut);
- const a=dn(m[0].id),b=dn(m.at(-1).id),X=d=>46+(d-a)/(b-a||1)*(w-92);
+ const a=dn(m[0].id),b=dn(m.at(-1).id),X=d=>50+(d-a)/(b-a||1)*(w-100);
  box.onpointermove=box.onpointerdown=null;
- box.innerHTML=`<svg width="${w}" height="${h}">${series(m.map(p=>[dn(p.id),p.w]),X,h,'#58e0b0','kg',4)}${series(m.map(p=>[dn(p.id),p.h]),X,h,'#cde58a','in',w-36)}<text x="46" y="${h-8}" class="ax">${dstr(a)}</text><text x="${w-46}" y="${h-8}" class="ax" text-anchor="end">${dstr(b)}</text></svg>`;
+ box.innerHTML=`<svg width="${w}" height="${h}">${series(m.map(p=>[dn(p.id),p.w]),X,h,'#58e0b0','kg',4)}${series(m.map(p=>[dn(p.id),p.h]),X,h,'#cde58a','in',w-42)}<text x="50" y="${h-8}" class="ax">${dstr(a)}</text><text x="${w-50}" y="${h-8}" class="ax" text-anchor="end">${dstr(b)}</text></svg>`;
 }
-function showBody(){bodyOn=true;cur=null;$('#gapbox').hidden=true;const c=meas().at(-1);$$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.body!==undefined));
+function showBody(){$('#baseBtn').hidden=true;bodyOn=true;cur=null;$('#gapbox').hidden=true;const c=meas().at(-1);$$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.body!==undefined));
  $('#exname').textContent='Weight & height';$('#meta').innerHTML='<span style="color:#58e0b0">Weight (kg), left</span> and <span style="color:#cde58a">height (in), right</span>';
  $('#stats').innerHTML=`<div><b>${c.w.toFixed(2)} kg</b><span>Weight</span></div><div><b>${c.h.toFixed(2)} in</b><span>Height</span></div>`;$('.predict').style.display='none';$('#strength').hidden=true;draw()}
 // Strength graph toggles work independently; at least one visible graph stays on.
@@ -169,12 +178,13 @@ function xrOpen(o){
    // a note about the machine follows a full rename (not a rename of only part of the history)
    let movedNote='',movedLink=false;if(o.min==null&&o.max==null&&!noteFor(to)){movedNote=noteFor(o.name);if(movedNote){noteSave(to,movedNote);noteSave(o.name,'')}}
    if(o.min==null&&o.max==null)movedLink=!!window.PCT?.move(o.name,to);
+   let movedBase=0;if(o.min==null&&o.max==null&&!baseFor(to)){movedBase=baseFor(o.name);if(movedBase){baseSave(to,movedBase);baseSave(o.name,0)}}
    if(movedLink)$$('#list button[data-e]').forEach(b=>window.PCT.paintBadge(b));
    const reselect=name=>{if(name&&rows.some(r=>r.e===name))pick(name)};
    reselect(o.part==='old'?sel:sel===o.name?to:sel);
    if(calDay)dayInfo(+calDay);
    success();toast(`Renamed ${res.renamed} record${res.renamed===1?'':'s'} to ${to}`);
-   lxUndoAdd(`Renamed ${o.name}`,async()=>{await API('/api/restore',{name:res.backup});if(movedNote){noteSave(o.name,movedNote);noteSave(to,'')}if(movedLink)window.PCT.move(to,o.name);await load();reselect(sel);if(calDay&&!$('#sd')?.hidden)dayInfo(+$('#sd').dataset.day)});
+   lxUndoAdd(`Renamed ${o.name}`,async()=>{await API('/api/restore',{name:res.backup});if(movedNote){noteSave(o.name,movedNote);noteSave(to,'')}if(movedLink)window.PCT.move(to,o.name);if(movedBase){baseSave(o.name,movedBase);baseSave(to,0)}await load();reselect(sel);if(calDay&&!$('#sd')?.hidden)dayInfo(+$('#sd').dataset.day)});
   }catch(err){toast(err.message,true)}
   d.remove();
  }

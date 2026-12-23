@@ -40,12 +40,12 @@ function drawWork(anim){
  const cw=box.clientWidth,ch=box.clientHeight;if(!cw||!ch)return;
  const tot=wView==='total',ks=V.keys.filter(k=>V.S[k].n),both=ks.length>1;
  if(!ks.length){box.innerHTML='<p class="empty">Nothing logged for this in the chosen period.</p>';return}
- const m={l:cw<460?42:52,r:cw<460?16:30,t:22,b:34};
+ const m={l:cw<460?54:62,r:cw<460?16:30,t:22,b:34};
  const x0=Math.max(V.from,V.first),x1=Math.max(V.latest,x0+1),X=t=>m.l+(t-x0)/(x1-x0)*(cw-m.l-m.r);
  const sc={},ptsOf=k=>tot?V.S[k].cum:V.S[k].pts;
  const shared=both?wTop(Math.max(...ks.flatMap(k=>ptsOf(k).map(p=>p.v)),0)||1):0;
  ks.forEach(k=>{const pts=ptsOf(k);sc[k]={pts,top:shared||wTop(Math.max(...pts.map(p=>p.v),0)||1)}});
- const Y=(v,tp)=>ch-m.b-v/tp*(ch-m.t-m.b),tk=v=>v>=1000?fNum(v,0):String(+v.toFixed(2));
+ const Y=(v,tp)=>ch-m.b-v/tp*(ch-m.t-m.b),tk=v=>fNum(v,2);
  let g='';
  for(let i=0;i<=4;i++){
   const y=ch-m.b-i/4*(ch-m.t-m.b);g+=`<line x1="${m.l}" x2="${cw-m.r}" y1="${y}" y2="${y}" class="gl"/>`;
@@ -131,10 +131,10 @@ function drawWorkHome(){
   const V=wData('1y'),cw=box.clientWidth,ch=box.clientHeight,ks=['w','t'];
   if(!V||!cw||!ch)return;
   const vals=ks.flatMap(k=>V.S[k].pts.map(p=>p.v));if(!vals.length){box.innerHTML='';return}
-  const m={l:38,r:8,t:8,b:22},tp=wTop(Math.max(...vals,0)||1),x0=Math.max(V.from,V.first),x1=Math.max(V.latest,x0+1),span=x1-x0,fx=span>100?fAxis:fTick;
+  const m={l:50,r:8,t:8,b:22},tp=wTop(Math.max(...vals,0)||1),x0=Math.max(V.from,V.first),x1=Math.max(V.latest,x0+1),span=x1-x0,fx=span>100?fAxis:fTick;
   const X=t=>m.l+(t-x0)/span*(cw-m.l-m.r),Y=v=>ch-m.b-v/tp*(ch-m.t-m.b);
   let g='',s='';
-  for(let i=0;i<=4;i++){const y=Y(tp*i/4);g+=`<line x1="${m.l}" x2="${cw-m.r}" y1="${y}" y2="${y}" class="gl"/><text x="${m.l-6}" y="${y+4}" class="ax" text-anchor="end">${+(tp*i/4).toFixed(2)}h</text>`}
+  for(let i=0;i<=4;i++){const y=Y(tp*i/4);g+=`<line x1="${m.l}" x2="${cw-m.r}" y1="${y}" y2="${y}" class="gl"/><text x="${m.l-6}" y="${y+4}" class="ax" text-anchor="end">${(tp*i/4).toFixed(2)}h</text>`}
   for(let i=0;i<=2;i++){const t=x0+span*i/2;g+=`<text x="${X(t)}" y="${ch-6}" class="ax" text-anchor="${i?i==2?'end':'middle':'start'}">${fx(Math.round(t)*864e5)}</text>`}
   ks.forEach(k=>{
    const pts=V.S[k].pts;if(!pts.length)return;
@@ -145,7 +145,9 @@ function drawWorkHome(){
  };
  wHomeRO=new ResizeObserver(draw);wHomeRO.observe(box);draw();
 }
+const wStale=()=>{const u=Math.max(0,...wRows().map(e=>e.u||0));if(!u)return false;const d=new Date(u);return dn(todayISO())-dn(`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`)>14};
+const WARN='<div class="wkwarn" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L1 21h22z"/><path d="M11 9h2v6h-2zM11 16.5h2v2h-2z" style="fill:#10241a"/></svg><span>14 days untracked</span></div>';
 function workCard(){
  const V=wData('1y'),stat=k=>{const s=V.S[k];return`<div><span class="sub"><i class="wdot" style="background:${WK[k].col}"></i>${WK[k].name}</span><b style="color:${WK[k].col}">${wDHM(wMin(s.total))}</b><span class="sub">${wHM(wMin(s.avg))} a day</span></div>`};
- return`<section class="pane wkc" data-card="work"><div class="wkc-l"><h2><button data-go="work">Work</button></h2>${V?`<div class="wkh">${stat('w')}${stat('t')}</div>`:'<p class="sub">No entries yet. Open it to log the first one.</p>'}</div>${V?'<div id="whome"></div>':''}</section>`;
+ return`<section class="pane wkc" data-card="work"><div class="wkc-l"><h2><button data-go="work">Work</button></h2>${wStale()?WARN:''}${V?`<div class="wkh">${stat('w')}${stat('t')}</div>`:'<p class="sub">No entries yet. Open it to log the first one.</p>'}</div>${V?'<div id="whome"></div>':''}</section>`;
 }
