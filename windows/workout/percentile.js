@@ -45,7 +45,14 @@ function readStore() {
 const getStore = () => store || (store = readStore());
 function writeStore() { try { localStorage.setItem(LS, JSON.stringify(store)); return true; } catch (e) { return false; } }
 const validRows = (rows, allowEmpty) => Array.isArray(rows) && (allowEmpty || rows.length > 0) && rows.every(row => Array.isArray(row) && row.length === 6 && row.every(Number.isFinite));
+const checked = new WeakMap();
 function isValidCache(c, slug) {
+  if (!c || typeof c !== 'object') return false;
+  let seen = checked.get(c);
+  if (!seen || seen.slug !== slug) checked.set(c, seen = { slug, ok: checkCache(c, slug) });
+  return seen.ok;
+}
+function checkCache(c, slug) {
   return c && c.version === CACHE_VERSION && c.slug === slug && c.meta && typeof c.meta.metric === 'string' && typeof c.meta.exercise === 'string' &&
     (c.shift == null || (Number.isFinite(c.shift) && c.shift >= 0)) &&
     validRows(c.byBodyweight, true) && validRows(c.calculationRows, false) &&
@@ -125,7 +132,7 @@ function miniChart(sc, W = 250, H = 118) {
   for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) { const X = sx(v); s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${m.t}" y2="${m.t + ih}" class="g2"/><text x="${X.toFixed(1)}" y="${H - 8}" text-anchor="middle">${num(v)}</text>`; }
   [0, 50, 100].forEach(p => { s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${sy(p)}" y2="${sy(p)}" class="g2"/><text x="${m.l - 5}" y="${sy(p) + 3}" text-anchor="end">${p.toFixed(2)}%</text>`; });
   s += `<path d="M${xs.map((x, i) => `${sx(x).toFixed(1)},${sy(PG[i] * 100).toFixed(1)}`).join('L')}" fill="none" stroke="${C.pct}" stroke-width="2" stroke-linejoin="round"/>`;
-  thr.forEach((t, i) => { s += `<circle cx="${sx(t).toFixed(1)}" cy="${sy(B.P[i] * 100).toFixed(1)}" r="2.6" fill="${BAND[i + 1]}" stroke="#0c1812" stroke-width="1"/>`; });
+  thr.forEach((t, i) => { s += `<circle cx="${sx(t).toFixed(1)}" cy="${sy(B.P[i] * 100).toFixed(1)}" r="2.6" class="sd" fill="${BAND[i + 1]}" stroke="#0c1812" stroke-width="1"/>`; });
   const X = sx(sc.x), Y = sy(sc.pct);
   s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${m.t}" y2="${m.t + ih}" stroke="#fff" stroke-dasharray="4 3" opacity=".85"/><line x1="${m.l}" x2="${X.toFixed(1)}" y1="${Y.toFixed(1)}" y2="${Y.toFixed(1)}" stroke="#fff" stroke-dasharray="2 3" opacity=".5"/><circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="4.5" fill="#fff" stroke="${BAND[catIdx(thr, sc.x)]}" stroke-width="2.5"/>`;
   return s + '</svg>';
@@ -133,7 +140,7 @@ function miniChart(sc, W = 250, H = 118) {
 function tipHtml(name, point, small) {
   const p = entered(point), sc = score(name, p); if (!sc) return '';
   const ck = `${key(name)}|${link(name).cache.savedAt}|${dobNow()}|${p.t}|${p.y}|${!!small}`;
-  let chart = minis.get(ck); if (!chart) minis.set(ck, chart = small ? miniChart(sc, 164, 60) : miniChart(sc));
+  let chart = minis.get(ck); if (minis.size > 60) minis.clear(); if (!chart) minis.set(ck, chart = small ? miniChart(sc, 164, 60) : miniChart(sc));
   const ci = catIdx(sc.d.thr, sc.x), st = sc.d.status, off = [st.age === 'extrapolated' ? 'age' : '', st.bw === 'extrapolated' ? 'bodyweight' : ''].filter(Boolean);
   return `<span class="pcw"><span class="ph"><b style="color:${C.pct}">Percentile ${pctText(sc.pct)}</b><b style="color:${BAND[ci]}">${NAMES[ci]}</b></span>` +
     `<span class="pb">${fNum(sc.bw, 2)} kg \u00b7 ${sc.h.toFixed(2)} in \u00b7 age ${ageText(sc.age)}</span>` +
@@ -413,7 +420,7 @@ function calcChart() {
   for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) s += `<text class="ax" x="${sx(v)}" y="${H - 8}" text-anchor="middle">${v.toFixed(2)}</text>`;
   for (let p = 0; p <= 100; p += 20) s += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${sy(p)}" y2="${sy(p)}"/><text class="ax" x="${m.l - 6}" y="${sy(p) + 4}" text-anchor="end">${p.toFixed(2)}%</text>`;
   s += `<path d="M${xs.map((x, i) => `${sx(x)},${sy(PG[i] * 100)}`).join('L')}" fill="none" stroke="${C.pct}" stroke-width="3"/>`;
-  s += d.thr.map((t, i) => `<circle cx="${sx(t)}" cy="${sy(B.P[i] * 100)}" r="5" fill="${BAND[i + 1]}"/>`).join('');
+  s += d.thr.map((t, i) => `<circle cx="${sx(t)}" cy="${sy(B.P[i] * 100)}" r="5" class="sd" fill="${BAND[i + 1]}"/>`).join('');
   s += `<line x1="${sx(CW.x)}" x2="${sx(CW.x)}" y1="${m.t}" y2="${H - m.b}" stroke="#fff" stroke-dasharray="5 4"/><circle cx="${sx(CW.x)}" cy="${sy(CW.p)}" r="7" fill="#fff" stroke="${C.pct}" stroke-width="3"/>`;
   box.innerHTML = `<svg width="${W}" height="${H}">${s}</svg>`;
   box.onpointermove = box.onpointerdown = e => { const x = x0 + (e.clientX - box.getBoundingClientRect().left - m.l) / (W - m.l - m.r) * (x1 - x0); if (x >= x0 && x <= x1) $('#pw-read').textContent = `${x.toFixed(2)} kg is the ${pctText(d.cdf(x) * 100)} percentile`; };

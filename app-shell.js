@@ -33,6 +33,7 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 #altbar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:300;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;align-items:center;max-width:min(92%,780px);padding:10px 18px;border-radius:18px;border:1px solid #ffffff2a;background:var(--t2);box-shadow:0 12px 36px #000a;font-size:14px;color:var(--ink)}#altbar b{color:var(--mute);font-weight:600}
 #altbar kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;margin-right:6px;padding:0 6px;border-radius:7px;background:#58e0b026;color:var(--mint);font-family:inherit;font-size:13px;font-weight:700}
 .mo{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 20px}.mo>*{aspect-ratio:1;border:0;border-radius:8px;display:grid;place-items:center;font:inherit;font-size:13px;color:var(--mute);background:#ffffff08}.mo>button{color:#10132a;font-weight:700;cursor:pointer}.mo i{background:none}
+#cv .mo{content-visibility:auto;contain-intrinsic-size:auto 300px}.sd-cal{margin:0 0 12px}
 .mo>button.sel{outline:2px solid var(--ink);outline-offset:2px}
 #sd:focus{outline:none}
 .sd-top{position:fixed;z-index:999;top:calc(8px + var(--vt,0px));left:50%;width:min(620px,calc(100% - 20px));height:62px;padding:0 14px;display:flex;align-items:center;justify-content:center;transform:translateX(-50%);border:1px solid #ffffff1f;border-radius:24px;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 10px 30px #0008,inset 0 1px 0 #ffffff12}
@@ -58,7 +59,7 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 #home.on{grid-template-columns:1fr}#home>.pane{cursor:pointer;overflow:auto}
 @media(min-width:801px){#home.on{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;height:calc(calc(100 * var(--dvh)) - 82px);max-width:1400px}#sheet{transform:translate(-50%,-50%) scale(.3)}#sheet.on{transform:translate(-50%,-50%)}}
 .mini{display:grid;grid-template-columns:repeat(7,18px);gap:4px}.mini b{height:18px;border-radius:5px;border:1px solid #ffffff1c}.mini .went{background:#1c7c45;border-color:#1c7c45}
-#dlg{transform:scale(.3);opacity:0;transition:transform .3s,opacity .3s,overlay .3s allow-discrete,display .3s allow-discrete}#dlg[open]{transform:none;opacity:1}@starting-style{#dlg[open]{transform:scale(.3);opacity:0}}
+#dlg{transform:scale(.3);opacity:0;transition:transform .21s,opacity .21s,overlay .21s allow-discrete,display .21s allow-discrete}#dlg[open]{transform:none;opacity:1}@starting-style{#dlg[open]{transform:scale(.3);opacity:0}}
 .sl{display:block;width:100%;height:36px}
 #notes.on{display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto;padding:8px 16px 90px}
 @media(min-width:801px){#notes.on{max-width:min(1240px,calc(calc(100 * var(--vw)) - 190px));padding:8px 24px 90px}#nt{font-size:18px}}
@@ -120,6 +121,13 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 #nt span[data-t]{display:inline-block;margin:0 1px;padding:0 9px;border-radius:8px;background:#10304f;color:#9fd0ff;font-variant-numeric:tabular-nums;line-height:1.5;white-space:nowrap;-webkit-user-select:all;user-select:all}
 #nt span[data-t]::after{content:" \\00b7\\00a0" attr(data-c)}
 #nt span[data-t][data-d]{background:#14532d;color:#bbf7d0}
+#nt [data-cols]{margin:6px 0;white-space:normal}
+#nt [data-cols] table{width:100%;table-layout:fixed;border-collapse:collapse}
+#nt [data-cols] td{width:50%;height:calc(55 * var(--dvh));padding:0 18px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+#nt [data-cols] td:first-child{padding-left:0;border-right:1px solid #ffffff38}
+#nt [data-cols] td:last-child{padding-right:0}
+#nt [data-cols] .cx{margin:0}
+@media(max-width:800px){#nt [data-cols] td{padding:0 10px}#nt [data-cols] td:first-child{padding-left:0}#nt [data-cols] td:last-child{padding-right:0}#nt [data-cols] h1,#nt [data-cols] span[data-h]{font-size:21px}#nt [data-cols] span[data-t]{white-space:normal}}
 #nt [data-tbl]{margin:22px 0 10px;overflow-x:auto;white-space:normal}
 #nt [data-tbl] table{border-collapse:collapse;table-layout:fixed;max-width:none}
 #nt [data-tbl] td{min-width:40px;padding:6px 10px;border:1px solid #ffffff30;vertical-align:top;font-size:.94em;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -145,12 +153,12 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 .nfm-menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .nfm-menu:hover{border-color:#58e0b066}.nfm-menu:active{transform:scale(.92)}
 .nfm-tray{display:none;order:1;flex-direction:column;align-items:center;gap:2px;width:48px;padding:6px 4px;border-radius:24px}
-#nfmt.open .nfm-tray{display:flex;animation:nfin .22s cubic-bezier(.2,.9,.3,1)}
+#nfmt.open .nfm-tray{display:flex;animation:nfin .15s cubic-bezier(.2,.9,.3,1)}
 @keyframes nfin{from{opacity:0;transform:translateY(-10px) scale(.96)}}
 .nfm-tray button{display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--mute);font:inherit;font-size:16px;cursor:pointer;transition:background .15s,color .15s}
 .nfm-tray button:hover{background:#ffffff14;color:var(--ink)}.nfm-tray button.on{background:#58e0b026;color:var(--mint)}
 .nfm-sep{width:22px;height:1px;margin:6px 0;background:#ffffff33}
-.wko-card{position:fixed;z-index:270;top:calc(72px + env(safe-area-inset-top));left:50%;translate:-50% 0;width:min(430px,calc(100% - 24px));max-height:calc(calc(100 * var(--dvh)) - 110px);overflow:auto;padding:16px 18px;border:1px solid #58e0b066;border-radius:22px;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 18px 50px #000a;animation:wkoin .35s cubic-bezier(.3,1.4,.5,1)}
+.wko-card{position:fixed;z-index:270;top:calc(72px + env(safe-area-inset-top));left:50%;translate:-50% 0;width:min(430px,calc(100% - 24px));max-height:calc(calc(100 * var(--dvh)) - 110px);overflow:auto;padding:16px 18px;border:1px solid #58e0b066;border-radius:22px;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 18px 50px #000a;animation:wkoin .25s cubic-bezier(.3,1.4,.5,1)}
 @keyframes wkoin{from{opacity:0;transform:translateY(-16px) scale(.94)}}
 .wko-card .wh{display:block;font-size:17px;letter-spacing:-.02em}.wko-card p{margin:6px 0;font-size:13px;color:var(--mute)}
 .wko-card ul{list-style:none;margin:8px 0;display:grid;gap:4px;font-size:14px}.wko-card .note{margin:8px 0 0}.wko-card .btns{margin-top:12px;justify-content:flex-end}
@@ -161,7 +169,7 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
  #nfmt{top:calc(12px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right))}
  .nfm-tray{position:fixed;top:calc(66px + env(safe-area-inset-top) + var(--vt,0px));right:calc(16px + env(safe-area-inset-right));width:auto;padding:8px;gap:4px;border-radius:20px;background:var(--t2);box-shadow:0 14px 40px #000a}
  .nfm-tray button{min-width:46px;height:46px;font-size:18px}.nfm-sep{width:26px}
- #nfmt.open .nfm-tray{animation:nfinm .24s cubic-bezier(.2,.9,.3,1)}
+ #nfmt.open .nfm-tray{animation:nfinm .17s cubic-bezier(.2,.9,.3,1)}
 }
 @media(max-width:800px){
  body.nedit{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100dvh);min-height:0;overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
@@ -202,10 +210,11 @@ header .brand{border:0;background:none;font:inherit;font-weight:700;text-align:l
 .tip.sm{padding:5px 7px;font-size:10px;line-height:1.35}.tip.sm .pcw{margin-top:3px;padding-top:3px}.tip.sm .pcm{margin-top:2px}.tip.sm .pcx{margin-top:2px;font-size:9px}
 @media(max-width:800px){
  #work.on{display:flex;flex-direction:column;gap:12px;height:auto;padding:0 14px 20px}
- #wlist{flex:none;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:8px;overflow-x:auto;overflow-y:hidden;padding:10px 12px;border-radius:22px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ #wlist{flex:none;display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);grid-template-columns:auto minmax(0,1fr);gap:8px;overflow-x:auto;overflow-y:hidden;padding:10px 12px;border-radius:22px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
  #wlist::-webkit-scrollbar{display:none}
  #wlist button{width:auto;gap:10px;white-space:nowrap;padding:10px 14px;border-radius:99px;background:#ffffff0f}
- #wlist .wlog{grid-row:span 2;margin:0;align-items:center;border-radius:24px;background:var(--amber)}
+ #wlist button:not(.wlog){flex-wrap:wrap;justify-content:space-between;gap:0 6px;padding:10px 12px;min-width:0}
+ #wlist .wlog{grid-row:span 3;margin:0;padding:10px;align-items:center;border-radius:24px;background:var(--amber)}
  #work .head{flex-direction:column;gap:12px}
  #wstats{justify-content:flex-start;gap:8px 24px}#wstats div{text-align:left}
  #wchart{flex:none;height:240px;min-height:0;touch-action:pan-y}
@@ -309,10 +318,12 @@ function altSettings(){
  const txt=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
  const cmds=()=>CMD_DEFS.map(x=>`<div class="cr"><code>${txt(cmdChar()+x.n)}</code><span>${txt(x.d.replace(/^(.*: )(timer|wko-upload|version-change) /,(m,a,b)=>a+cmdChar()+b+' '))}</span></div>`).join('');
  const ccIn=()=>`<input class="ak" id="cch" maxlength="1" value="${txt(cmdChar())}" aria-label="Command start character" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">`;
- d.innerHTML=`<form method="dialog"><h2>Settings</h2><h3>Note commands</h3><p class="sub">Type the start character in a note, then the command word. To change the start character, click it and type another symbol. It is saved on this device only.</p><div class="ar">${ccIn()}<div><b>Start character</b><small>Every note command begins with it</small></div><button type="button" class="btn alt" id="creset">Reset</button></div><div id="crows">${cmds()}</div><div class="am" id="cerr" role="alert"></div><h3>Alt commands</h3><p class="sub">Tap Alt on its own to see the commands, then press a letter. Or hold Alt and press the letter. To change a letter, click it and type a new one.</p><div id="arows">${rows()}</div><div class="am" id="aerr" role="alert"></div><div class="fl"><button type="button" class="btn alt" id="areset">Reset letters</button><span class="g"></span><button class="btn">Done</button></div></form>`;
+ d.innerHTML=`<form method="dialog"><h2>Settings</h2><p class="sub">Everything you can change here affects <b>this device only</b>.</p><h3>Graphs <span class="as">This device only</span></h3><div class="fl"><label class="tg"><input type="checkbox" id="dots"${dotsOn()?' checked':''}><span>Dots on graphs</span></label></div><h3>Animations <span class="as">This device only</span></h3><p class="sub">Turn these off if the app stutters or to save battery.</p><div class="fl">${Object.entries(MOTIONS).map(([k,n])=>`<label class="tg"><input type="checkbox" data-motion="${k}"${motionOn(k)?' checked':''}><span>${n}</span></label>`).join('')}</div><h3>Note commands <span class="as">This device only</span></h3><p class="sub">Type the start character in a note, then the command word. To change the start character, click it and type another symbol. It is saved on this device only.</p><div class="ar">${ccIn()}<div><b>Start character</b><small>Every note command begins with it</small></div><button type="button" class="btn alt" id="creset">Reset</button></div><div id="crows">${cmds()}</div><div class="am" id="cerr" role="alert"></div><h3>Alt commands <span class="as">This device only</span></h3><p class="sub">Tap Alt on its own to see the commands, then press a letter. Or hold Alt and press the letter. To change a letter, click it and type a new one.</p><div id="arows">${rows()}</div><div class="am" id="aerr" role="alert"></div><h3>Synced <span class="as">All devices</span></h3><p class="sub">These are changed elsewhere in the app and follow you to every device: trendline on or off, exercise notes, percentile links, date of birth, base machine weights and the version label.</p><div class="fl"><button type="button" class="btn alt" id="areset">Reset letters</button><span class="g"></span><button class="btn">Done</button></div></form>`;
  const err=m=>{$('#aerr').textContent=m};
  const setCc=v=>{try{v===CC_DEF?localStorage.removeItem(CC_KEY):localStorage.setItem(CC_KEY,v)}catch(_){}$('#cch').value=cmdChar();$('#crows').innerHTML=cmds();$('#cerr').textContent=''};
  d.oninput=e=>{
+  if(e.target.dataset.motion){setMotion(e.target.dataset.motion,e.target.checked);return}
+  if(e.target.id==='dots'){const on=e.target.checked;try{on?localStorage.removeItem(DOTS_KEY):localStorage.setItem(DOTS_KEY,'0')}catch(_){}document.body.classList.toggle('nodots',!on);return}
   if(e.target.id==='cch'){const v=e.target.value.slice(-1);if(!v)return;if(!ccOk(v)){$('#cerr').textContent='Use one symbol such as ` / ; or ! (not a letter, number, space, quote, star or dash).';e.target.value=cmdChar();return}setCc(v);return}
   const i=e.target.closest('.ak');if(!i)return;
   const def=ALT_DEFS.find(x=>x.id===i.dataset.id),v=i.value.trim().toUpperCase();if(!v)return;
@@ -331,6 +342,13 @@ function altSettings(){
  d.onclick=e=>{if(downOut&&outside(e))d.close();downOut=false};
  d.showModal();$('#setdlg .btn:not(.alt):not(#creset)').focus({preventScroll:true});d.scrollTop=0;
 }
+const STILL_KEY='liftlog.still.v1',MOTIONS={roll:'Rolling numbers',graph:'Graph draw-in',enter:'Card entrances',glow:'Glow and tilt'};
+const readStill=()=>{try{const a=JSON.parse(localStorage.getItem(STILL_KEY));return new Set(Array.isArray(a)?a:[])}catch(e){return new Set()}};
+const stillSet=readStill(),motionOn=k=>!stillSet.has(k),paintStill=()=>Object.keys(MOTIONS).forEach(k=>document.body.classList.toggle('still-'+k,!motionOn(k)));
+paintStill();
+function setMotion(k,on){stillSet[on?'delete':'add'](k);try{stillSet.size?localStorage.setItem(STILL_KEY,JSON.stringify([...stillSet])):localStorage.removeItem(STILL_KEY)}catch(e){}paintStill()}
+const DOTS_KEY='liftlog.dots.v1',dotsOn=()=>{try{return localStorage.getItem(DOTS_KEY)!=='0'}catch(e){return true}};
+document.body.classList.toggle('nodots',!dotsOn());
 const dlg=$('#dlg');
 const CID=Math.random().toString(36).slice(2),stored=k=>{try{return JSON.parse(localStorage.getItem('liftlog.'+k+'.v1'))||[]}catch(e){return[]}};
 (()=>{
@@ -355,16 +373,15 @@ const CID=Math.random().toString(36).slice(2),stored=k=>{try{return JSON.parse(l
  addEventListener('resize',fit);fit();
 })();
 const ODO=(()=>{
- const DUR=600,NUM=/\d(?:[\d,]*\d)?(?:\.\d+)?/g,DATE=/\d{1,2} [A-Z][a-z]{2,8} \d{2,4}|\d\d\/\d\d\/\d\d/,mem=new Map();
- const off=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const DUR=420,NUM=/\d(?:[\d,]*\d)?(?:\.\d+)?/g,DATE=/\d{1,2} [A-Z][a-z]{2,8} \d{2,4}|\d\d\/\d\d\/\d\d/,mem=new Map();
+ const still=matchMedia('(prefers-reduced-motion:reduce)'),off=()=>still.matches||!motionOn('roll');
  const split=s=>{const[i,f='']=s.replace(/,/g,'').split('.');return{i,f}};
  const lookup=s=>{const o=split(s),n=[...o.i].reverse();return{int:k=>n[k]??'0',frac:k=>o.f[k]??'0'}};
  function column(a,b,up){
   const seq=[];
   for(let d=up?a:b,end=up?b:a;;d=(d+1)%10){seq.push(d);if(d===end)break}
   const c=document.createElement('od-c'),h=document.createElement('od-h'),far=1-seq.length;
-  h.textContent=b;c.append(h);c.dataset.s=seq.join('\n');
-  c.style.setProperty('--a',up?0:far);c.style.setProperty('--b',up?far:0);
+  h.textContent=b;c.append(h);c.dataset.s=seq.join('\n');c.dataset.r=(up?'u':'d')+-far;
   return c;
  }
  function digits(to,from){
@@ -433,8 +450,8 @@ const ODO=(()=>{
 document.head.insertAdjacentHTML('beforeend',`<style>
 od-c{display:inline-block;position:relative;line-height:1.2;clip-path:inset(0 -1px);font-variant-numeric:tabular-nums}
 od-h{visibility:hidden}
+od-c::after{content:attr(data-s);position:absolute;left:0;top:0;width:100%;text-align:center;white-space:pre;line-height:1.2;will-change:transform;animation:.42s cubic-bezier(.25,.9,.3,1) var(--d,0s) both}
 .rsn od-c::after{animation-timing-function:cubic-bezier(.3,.5,.45,1)}
-od-c::after{content:attr(data-s);position:absolute;left:0;top:0;width:100%;text-align:center;white-space:pre;line-height:1.2;animation:od .6s cubic-bezier(.25,.9,.3,1) both;animation-delay:var(--d,0ms)}
-@keyframes od{from{transform:translateY(calc(var(--a)*1.2em))}to{transform:translateY(calc(var(--b)*1.2em))}}
+${[1,2,3,4,5,6,7,8,9].map(n=>`od-c[data-r=u${n}]::after{animation-name:od-u${n}}od-c[data-r=d${n}]::after{animation-name:od-d${n}}@keyframes od-u${n}{from{transform:translateY(0)}to{transform:translateY(-${n*6/5}em)}}@keyframes od-d${n}{from{transform:translateY(-${n*6/5}em)}to{transform:translateY(0)}}`).join('')}
 od-o{position:absolute;z-index:2;display:flex;align-items:center;overflow:hidden;pointer-events:none;white-space:nowrap;box-sizing:border-box}
 </style>`);

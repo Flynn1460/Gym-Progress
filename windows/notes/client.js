@@ -24,6 +24,7 @@ function cleanHtml(html){
   if(n.nodeName==='DIV'&&n.hasAttribute('data-code')){const el=document.createElement('div'),k=document.createElement('code'),lg=n.getAttribute('data-code'),c=n.querySelector('code');
    el.setAttribute('data-code',lg in CODE_LANG?lg:'');k.textContent=c?codeText(c):'';el.append(k);to.append(el);keepF(n,el);continue}
   if(n.nodeName==='DIV'&&n.hasAttribute('data-tbl')){const t=n.querySelector('table');if(t){const el=cleanTable(t);to.append(el);keepF(n,el)}continue}
+  if(n.nodeName==='DIV'&&n.hasAttribute('data-cols')){const el=cleanCols(n);to.append(el);keepF(n,el);continue}
   if(n.nodeName==='SPAN'&&n.hasAttribute('data-t')){const t=+n.getAttribute('data-t');
    if(t>0){const el=document.createElement('span');el.setAttribute('data-t',Math.round(t));el.setAttribute('contenteditable','false');el.textContent=n.textContent;to.append(el);continue}}
   if(n.nodeName==='SPAN'&&n.hasAttribute('data-h')){const el=document.createElement('span');el.setAttribute('data-h','');to.append(el);walk(n,el);continue}
@@ -50,20 +51,27 @@ function cleanHtml(html){
    body.append(tr)}
   tb.append(cg,body);w.append(tb);return w;
  }
+ function cleanCols(from){
+  const el=colsNew(),to=el.querySelectorAll('td'),cells=[...from.querySelectorAll('td')].filter(td=>td.closest('[data-cols]')===from);
+  to.forEach((td,i)=>{if(!cells[i])return;td.textContent='';walk(cells[i],td);wrapRuns(td);if(!td.firstChild)td.innerHTML='<div><br></div>'});
+  return el;
+ }
  walk(src,out);return out.innerHTML;
 }
+function colsNew(){const w=document.createElement('div');w.setAttribute('data-cols','');w.innerHTML='<table><tbody><tr><td><div><br></div></td><td><div><br></div></td></tr></tbody></table>';return w}
+const colCells=el=>[...el.querySelectorAll('[data-cols] td')];
 const htmlFor=n=>(n.html!=null?cleanHtml(n.html):n.body.split('\n').map(l=>`<div>${l?esc(l):'<br>'}</div>`).join(''))||'<div><br></div>';
 const tx=(n,top)=>{if(n.nodeType===3)return n.data.replace(/\u00a0/g,' ');if(n.nodeName==='BR')return'\n';let s='';for(let c=n.firstChild;c;c=c.nextSibling)s+=tx(c);return!top&&BLK.has(n.nodeName)?s+'\n':s};
 function blocks(ed){
  const out=[];let run=null;
  for(const n of ed.childNodes){
-  if(n.nodeType===1&&BLK.has(n.nodeName)){run=null;const o=n.nodeName==='DIV'?(n.hasAttribute('data-code')?'code':n.hasAttribute('data-tbl')?'tbl':''):'';
+  if(n.nodeType===1&&BLK.has(n.nodeName)){run=null;const o=n.nodeName==='DIV'?(n.hasAttribute('data-code')?'code':n.hasAttribute('data-tbl')?'tbl':n.hasAttribute('data-cols')?'cols':''):'';
    // a code block or table counts as an empty line for the commands (nothing in it is ever read as a command)
    out.push({nodes:[n],t:o?'':tx(n,true),l:o?null:n.getAttribute('data-l'),n:n.getAttribute('data-n'),hr:n.nodeName==='HR',obj:o})}
   else{if(!run){run={nodes:[],t:''};out.push(run)}run.nodes.push(n);run.t+=tx(n,true)}}
  out.forEach(b=>b.t=b.t.replace(/\n$/,''));return out;
 }
-const objText=(n,o)=>o==='code'?'```'+n.getAttribute('data-code')+'\n'+(n.querySelector('code')?codeText(n.querySelector('code')):'')+'\n```':[...n.querySelectorAll('tr')].map(r=>[...r.children].map(c=>tx(c,true).replace(/\n+/g,' ').trim()).join(' | ')).join('\n');
+const objText=(n,o)=>o==='cols'?[...n.querySelectorAll('td')].flatMap(td=>blocks(td).map(lineText)).join('\n'):o==='code'?'```'+n.getAttribute('data-code')+'\n'+(n.querySelector('code')?codeText(n.querySelector('code')):'')+'\n```':[...n.querySelectorAll('tr')].map(r=>[...r.children].map(c=>tx(c,true).replace(/\n+/g,' ').trim()).join(' | ')).join('\n');
 const boxMark=b=>['[ ] ','[-] ','[x] '][+b.nodes[0].getAttribute('data-c')||0];
 const lineText=b=>(b.obj?objText(b.nodes[0],b.obj):b.hr?'---':b.l==='b'?'- '+b.t:b.l==='n'?(b.n||1)+'. '+b.t:b.l?boxMark(b)+b.t:b.t).replace(/\u200b/g,'');
 const bodyOf=ed=>blocks(ed).map(lineText).join('\n');
@@ -102,21 +110,23 @@ $('#notes').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.has
  if(b.dataset.new!==undefined)noteAct('new',r);else if(b.dataset.id)noteAct('open',r,b.dataset.id);else if(b.dataset.back!==undefined)noteAct('back',r);else if(b.dataset.del!==undefined)noteAct('del',r)};
 $('#notes').oninput=e=>{if(e.target.id==='nt'){if(/^insert(Composition)?Text$/.test(e.inputType||''))listAuto(e.target);else if(e.inputType==='insertParagraph')listCarry(e.target);saveNote();cmdPaint(e.target);wkoSoon();cmUpdate(e.target);const s=getSelection();painted=s.isCollapsed?{ed:e.target,a:s.anchorNode,o:s.anchorOffset}:null;requestAnimationFrame(()=>requestAnimationFrame(()=>painted=null))}else if(e.target.matches&&e.target.matches('div[data-code] > code')){saveNote();codePaint($('#nt'))}else if(e.target.id==='nq'){nq=e.target.value;$('#nl').innerHTML=noteList()}};
 
-const caretBlock=ed=>{const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;let n=s.anchorNode;while(n&&n.parentNode!==ed)n=n.parentNode;return n&&n.nodeType===1&&n!==ed?n:null};
+const inColumn=n=>n.parentNode&&n.parentNode.nodeName==='TD'&&!!n.parentNode.closest('[data-cols]');
+const caretBlock=ed=>{const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;let n=s.anchorNode;while(n&&n.parentNode!==ed&&!inColumn(n))n=n.parentNode;return n&&n.nodeType===1&&n!==ed?n:null};
 const textBeforeCaret=(b,s)=>{const r=document.createRange();r.selectNodeContents(b);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().replace(/\u00a0/g,' ')};
 function putCaret(node,off=0){const r=document.createRange();r.setStart(node,off);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}
 function renumber(ed){
- let k=0,run=false;
- for(const b of ed.children){
-  if(b.getAttribute('data-l')==='n'){const own=parseInt(b.getAttribute('data-n'),10)||1;k=run?k+1:own;run=true;if(b.getAttribute('data-n')!==String(k))b.setAttribute('data-n',k)}
-  else run=false}
+ for(const c of[ed,...colCells(ed)]){
+  let k=0,run=false;
+  for(const b of c.children){
+   if(b.getAttribute('data-l')==='n'){const own=parseInt(b.getAttribute('data-n'),10)||1;k=run?k+1:own;run=true;if(b.getAttribute('data-n')!==String(k))b.setAttribute('data-n',k)}
+   else run=false}}
 }
 function listAuto(ed){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return false;
  let b=caretBlock(ed);
  if(!b&&s.anchorNode!==ed&&ed.contains(s.anchorNode)){
   const an=s.anchorNode,ao=s.anchorOffset;wrapLoose(ed);const r=document.createRange();r.setStart(an,ao);r.collapse(true);s.removeAllRanges();s.addRange(r);b=caretBlock(ed)}
- if(!b||isHead(b)||(b.nodeName!=='DIV'&&b.nodeName!=='P')||b.getAttribute('data-l')||b.hasAttribute('data-code')||b.hasAttribute('data-tbl'))return false;
+ if(!b||isHead(b)||(b.nodeName!=='DIV'&&b.nodeName!=='P')||b.getAttribute('data-l')||b.hasAttribute('data-code')||b.hasAttribute('data-tbl')||b.hasAttribute('data-cols'))return false;
  const m=/^(?:-|(\d{1,3})\.) $/.exec(textBeforeCaret(b,s));if(!m)return false;
  if(inWkoRegion(ed,b))return false;
  const r=document.createRange();r.selectNodeContents(b);r.setEnd(s.anchorNode,s.anchorOffset);r.deleteContents();
@@ -134,7 +144,7 @@ function listCarry(ed){
  }
  const copy=(from,to)=>{to.setAttribute('data-l',from.getAttribute('data-l'));if(from.getAttribute('data-n'))to.setAttribute('data-n',from.getAttribute('data-n'))};
  if(has(p)&&!has(c)&&c.nodeName==='DIV')copy(p,c);
- else if(has(c)&&!has(p)&&p&&p.nodeName==='DIV'&&!p.hasAttribute('data-tbl')&&!p.hasAttribute('data-code')&&!p.textContent.trim())copy(c,p);
+ else if(has(c)&&!has(p)&&p&&p.nodeName==='DIV'&&!p.hasAttribute('data-tbl')&&!p.hasAttribute('data-code')&&!p.hasAttribute('data-cols')&&!p.textContent.trim())copy(c,p);
  renumber(ed);
 }
 function listKey(e,ed){
@@ -147,6 +157,22 @@ function listKey(e,ed){
  return false;
 }
 
+function colsBack(ed){
+ const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return false;
+ const at=s.anchorNode,el=at.nodeType===1?at:at.parentElement,td=el&&el.closest('[data-cols] td');if(!td||!ed.contains(td))return false;
+ const r=document.createRange();r.selectNodeContents(td);r.setEnd(at,s.anchorOffset);
+ const before=r.cloneContents();
+ if(before.textContent.replace(/\u200b/g,'')||before.querySelector('br,hr,span[data-t]')||before.children.length>1)return false;
+ const box=td.closest('[data-cols]'),cells=[...box.querySelectorAll('td')],empty=c=>!c.querySelector('hr,span[data-t],[data-l]')&&noText(c);
+ if(cells.every(empty)){const d=document.createElement('div');d.innerHTML='<br>';box.replaceWith(d);putCaret(d,0)}
+ else if(td===cells[0]){
+  wrapRuns(cells[0]);wrapRuns(cells[1]);
+  const lines=cells.filter(c=>!empty(c)).flatMap(c=>[...c.children]);box.replaceWith(...lines);putCaret(lines[0],0)}
+ else{const d=cells[0].lastElementChild;if(!d)return false;const end=document.createRange();end.selectNodeContents(d);end.collapse(!d.textContent);s.removeAllRanges();s.addRange(end);return true}
+ saveNote();cmdPaint(ed);return true;
+}
+$('#notes').addEventListener('beforeinput',e=>{if(e.target.id==='nt'&&e.inputType==='deleteContentBackward'&&!e.isComposing&&colsBack(e.target))e.preventDefault()});
+
 const NF_KEYS={b:'bold',i:'italic',u:'underline'};
 $('#notes').addEventListener('keydown',e=>{
  if(e.target.id!=='nt')return;
@@ -156,6 +182,7 @@ $('#notes').addEventListener('keydown',e=>{
  if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&cmdEnter(e.target)){e.preventDefault();return}
  if(/^(Enter|Backspace|ArrowDown)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&foldKey(e,e.target)){e.preventDefault();return}
  if((e.key==='Enter'||e.key==='Backspace')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&listKey(e,e.target))return;
+ if(e.key==='Backspace'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&colsBack(e.target)){e.preventDefault();return}
  if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){
   const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return;
   const el=s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement,h=el&&el.closest('h1');
@@ -213,6 +240,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phone()&&NF.classLi
 // fill: what Enter writes for a command that needs more from you (back: how many characters to step the cursor back into it); no fill = it runs at once
 const CMD_DEFS=[
  {n:'div',d:'Divider line'},
+ {n:'vdiv',d:'Vertical divider: text on both sides'},
  {n:'code',d:'Code block'},
  {n:'bibox',d:'Checklist: empty or ticked'},
  {n:'tribox',d:'Checklist: empty, part-done or ticked'},
@@ -243,13 +271,17 @@ function domPos(b,off){
  return last||[b.nodes[0],0];
 }
 function wrapLoose(ed){
+ wrapRuns(ed);colCells(ed).forEach(wrapRuns);
+}
+function wrapRuns(ed){
  let run=null;
  for(const n of[...ed.childNodes]){
   if(n.nodeType===1&&BLK.has(n.nodeName)){run=null;continue}
   if(!run){if(n.nodeType===3&&!n.data.trim()){n.remove();continue}run=document.createElement('div');n.before(run)}
   run.append(n)}
 }
-const CELL_CMDS=['timer','wko-backups','version-change'];
+const CELL_CMDS=['timer','wko-backups','version-change'],COL_CMDS=['div','bibox','tribox',...CELL_CMDS];
+const cellCmds=td=>td.closest('[data-cols]')?COL_CMDS:CELL_CMDS;
 function cellLines(td){
  const out=[];let run=null;
  for(const n of td.childNodes){
@@ -259,7 +291,7 @@ function cellLines(td){
  out.forEach(b=>b.t=b.t.replace(/\n$/,''));return out;
 }
 function cmdScan(ed){
- const all=blocks(ed).flatMap(b=>b.obj==='tbl'?[b,...[...b.nodes[0].querySelectorAll('td')].flatMap(cellLines)]:[b]),real=all.filter(b=>!isIssue(b.t)),issues=all.filter(b=>isIssue(b.t));
+ const all=blocks(ed).flatMap(b=>b.obj==='tbl'||b.obj==='cols'?[b,...[...b.nodes[0].querySelectorAll('td')].flatMap(cellLines)]:[b]),real=all.filter(b=>!isIssue(b.t)),issues=all.filter(b=>isIssue(b.t));
  const starts=[];let c=0;real.forEach(b=>{starts.push(c);c+=b.t.length+1});
  const T=real.map(b=>b.t).join('\n'),at=i=>{let k=0;while(k<real.length-1&&i>=starts[k+1])k++;return k};
  let car=null;const sel=getSelection(),an=sel.rangeCount&&sel.isCollapsed?sel.anchorNode:null;
@@ -267,9 +299,9 @@ function cmdScan(ed){
   const holds=b=>b.nodes.some(n=>n===an||n.contains(an));
   let k=real.findIndex(b=>b.cell&&holds(b));if(k<0)k=real.findIndex(holds);
   if(k>=0){const r=document.createRange();r.setStartBefore(real[k].nodes[0]);r.setEnd(sel.anchorNode,sel.anchorOffset);car={k,off:r.toString().length}}}
- const toks=[],cc=cmdChar(),rx=new RegExp('(^|\\s)('+ccRx()+'([a-z-]*))(?=$|\\s|\\*)','gi');
+ const toks=[],cc=cmdChar(),rx=new RegExp('(^|[\\s\\u200b])('+ccRx()+'([a-z-]*))(?=$|\\s|\\*)','gi');
  real.forEach((b,k)=>{if(!b.t.includes(cc))return;let m;rx.lastIndex=0;
-  while(m=rx.exec(b.t)){const s0=m.index+m[1].length;if(b.cell&&!CELL_CMDS.some(n=>n.startsWith(m[3].toLowerCase())))continue;toks.push({k,s:s0,e:s0+m[2].length,name:m[3].toLowerCase(),abs:starts[k]+s0})}});
+  while(m=rx.exec(b.t)){const s0=m.index+m[1].length;if(b.cell&&!cellCmds(b.cell).some(n=>n.startsWith(m[3].toLowerCase())))continue;toks.push({k,s:s0,e:s0+m[2].length,name:m[3].toLowerCase(),abs:starts[k]+s0})}});
  let wko=null;const wt=toks.find(t=>t.name==='wko-upload');
  if(wt){
   const m=wkoRx().exec(T.slice(wt.abs)),z=m?wt.abs+m[0].length:T.length;
@@ -336,7 +368,8 @@ function cmdEnter(ed){
   wkoStart(ed);return true}
  const t=sc.toks.find(t=>t.kind==='full'&&t.k===sc.car.k&&sc.car.off>=t.s&&sc.car.off<=(t.argEnd===undefined?t.e:t.argEnd));
  if(!t)return false;
- if(/^(bibox|tribox|fold)$/.test(t.name))cmdLine(ed,t);else if(t.name==='div')cmdDiv(ed,t);else if(t.name==='code')cmdDiv(ed,t,codeNew,el=>{const c=el.querySelector('code');c.focus({preventScroll:true});putCaret(c,0)});
+ if(/^(bibox|tribox|fold)$/.test(t.name))cmdLine(ed,t);else if(t.name==='div')cmdDiv(ed,t);
+ else if(t.name==='vdiv')cmdDiv(ed,t,colsNew,el=>{ed.focus({preventScroll:true});putCaret(el.querySelector('td>div'),0)});else if(t.name==='code')cmdDiv(ed,t,codeNew,el=>{const c=el.querySelector('code');c.focus({preventScroll:true});putCaret(c,0)});
  else if(t.name==='table')cmdDiv(ed,t,()=>tblNew(),el=>tblCaret(el.querySelector('td')));
  else if(t.name==='timer')cmdTimer(ed,t);else if(t.name==='wko-backups')cmdBackups(ed,t);else if(t.name==='version-change'&&t.valid)cmdVersion(ed,t);else return false;
  return true;
@@ -375,11 +408,11 @@ function cmdDiv(ed,t0,mk,place){
  r.setEnd(blk,blk.childNodes.length);
  const nd=document.createElement('div');nd.append(r.extractContents());
  const tw=document.createTreeWalker(nd,NodeFilter.SHOW_TEXT);let x=tw.nextNode();if(x)x.data=x.data.replace(/^[\s\u00a0]+/,'');
- if(!nd.textContent.trim())nd.innerHTML='<br>';
+ if(noText(nd))nd.innerHTML='<br>';
  const tw2=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT);let lastT=null,y;while(y=tw2.nextNode())lastT=y;if(lastT)lastT.data=lastT.data.replace(/[\s\u00a0]+$/,'');
  const hr=mk?mk():document.createElement('hr');
  const fo=blk.getAttribute('data-f');if(fo){const gone=!blk.textContent.trim();hr.setAttribute('data-f',gone?fo:'i');nd.setAttribute('data-f','i')}
- if(!blk.textContent.trim())blk.replaceWith(hr,nd);else blk.after(hr,nd);
+ if(noText(blk))blk.replaceWith(hr,nd);else blk.after(hr,nd);
  if(place){cmdDone(ed,true);place(hr)}else{putCaret(nd,0);cmdDone(ed,true)}
 }
 function wkoStart(ed){
@@ -456,14 +489,14 @@ const CM={el:null,items:[],sel:0,typed:null,len:0};
 // where the cursor is, if it sits right after a ` (and the letters typed after it) at the start of a line or after a space, outside the `wko-upload data
 function cmCtx(ed){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed||!ed.contains(s.anchorNode)||s.anchorNode.nodeType!==3)return null;
- const m=new RegExp('(^|\\s)'+ccRx()+'([a-z-]*)$','i').exec(s.anchorNode.data.slice(0,s.anchorOffset));if(!m)return null;
+ const m=new RegExp('(^|[\\s\\u200b])'+ccRx()+'([a-z-]*)$','i').exec(s.anchorNode.data.slice(0,s.anchorOffset));if(!m)return null;
  const sc=cmdScan(ed);
  if(sc.wko&&sc.car){const abs=sc.starts[sc.car.k]+sc.car.off,at=abs-m[2].length-1;if(at>sc.wko.a&&abs<=sc.wko.z)return null}
- return{typed:m[2].toLowerCase(),len:m[2].length+1,cell:!!s.anchorNode.parentElement.closest('td')};
+ return{typed:m[2].toLowerCase(),len:m[2].length+1,cell:s.anchorNode.parentElement.closest('td')};
 }
 function cmHide(){if(CM.el)CM.el.hidden=true;CM.typed=null}
 function cmUpdate(ed){
- const c=ed&&ed.isConnected&&document.activeElement===ed?cmCtx(ed):null,items=c?CMD_DEFS.filter(d=>d.n.startsWith(c.typed)&&(!c.cell||CELL_CMDS.includes(d.n))):[];
+ const c=ed&&ed.isConnected&&document.activeElement===ed?cmCtx(ed):null,items=c?CMD_DEFS.filter(d=>d.n.startsWith(c.typed)&&(!c.cell||cellCmds(c.cell).includes(d.n))):[];
  if(!items.length){cmHide();return}
  if(c.typed!==CM.typed)CM.sel=0;
  CM.items=items;CM.typed=c.typed;CM.len=c.len;CM.sel=Math.min(CM.sel,items.length-1);
@@ -691,6 +724,7 @@ function tblTabKey(e){
  if(!td||!$('#nt').contains(td))return false;
  e.preventDefault();
  const t=td.closest('table'),cells=[...t.querySelectorAll('td')],i=cells.indexOf(td);
+ if(td.closest('[data-cols]')){const d=cells[1-i].lastElementChild;putCaret(d,d.textContent?d.childNodes.length:0);return true}
  let to=cells[i+(e.shiftKey?-1:1)];
  if(!to&&!e.shiftKey){to=tblAddRow(t,t.rows.length).cells[0];saveNote()}
  if(to)tblCaret(to,true);
@@ -795,7 +829,7 @@ addEventListener('scroll',tcPlace,true);addEventListener('resize',tcPlace);
 // makes sure there is always an ordinary line above and below a code block or table, so you can type next to it
 function ntTail(ed){
  if(!ed)return;
- const obj=n=>n&&n.nodeType===1&&n.nodeName==='DIV'&&(n.hasAttribute('data-code')||n.hasAttribute('data-tbl')),line=()=>{const d=document.createElement('div');d.innerHTML='<br>';return d};
+ const obj=n=>n&&n.nodeType===1&&n.nodeName==='DIV'&&(n.hasAttribute('data-code')||n.hasAttribute('data-tbl')||n.hasAttribute('data-cols')),line=()=>{const d=document.createElement('div');d.innerHTML='<br>';return d};
  if(obj(ed.lastChild))ed.append(line());
  if(obj(ed.firstChild))ed.prepend(line());
 }
@@ -863,7 +897,7 @@ function titleInline(ed,on){
   else if(on){const x=mk();x.textContent='\u200b';r.insertNode(x);putCaret(x.firstChild,1)}
   return true}
  const tw=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),list=[],{startContainer:a,startOffset:ao,endContainer:z,endOffset:zo}=r;let n;
- while(n=tw.nextNode())if(r.intersectsNode(n)&&!el(n).closest('code,table,span[data-t]')&&(n===z?zo:n.length)>(n===a?ao:0))list.push(n);
+ while(n=tw.nextNode())if(r.intersectsNode(n)&&!el(n).closest('code,[data-tbl] table,span[data-t]')&&(n===z?zo:n.length)>(n===a?ao:0))list.push(n);
  if(!list.length)return true;
  if(!on||list.every(host)){for(const x of new Set(list.map(host)))if(x)x.replaceWith(...x.childNodes);return true}
  const done=list.map(t=>{const from=t===a?ao:0,to=t===z?zo:t.length;if(host(t))return t;if(to<t.length)t.splitText(to);if(from)t=t.splitText(from);const x=mk();t.replaceWith(x);x.append(t);return t});
@@ -871,7 +905,7 @@ function titleInline(ed,on){
  return true;
 }
 function gutter(e){
- const b=e.target.closest&&e.target.closest('#nt>[data-l=bi],#nt>[data-l=tri],#nt>[data-f=o],#nt>[data-f=c]');if(!b)return null;
+ const b=e.target.closest&&e.target.closest('#nt>[data-l=bi],#nt>[data-l=tri],#nt [data-cols] td>[data-l=bi],#nt [data-cols] td>[data-l=tri],#nt>[data-f=o],#nt>[data-f=c]');if(!b)return null;
  const q=b.getBoundingClientRect(),c=getComputedStyle(b);
  return e.clientX<q.left+parseFloat(c.paddingLeft)&&e.clientY<q.top+parseFloat(c.fontSize)*1.9?b:null;
 }

@@ -17,8 +17,10 @@ Read this before adding or changing anything. New features should look, move and
 - `app-shell.js`: shared styles, Alt commands, settings, version label, rolling numbers, desktop scaling.
 - `main.js`: Home, routing (`location.hash`, `body[data-app]`), sync, shared motion.
 - `windows/<app>/`: one folder per window. `windows/README.md` has the detail.
+- The workout page is `index.html` (markup), `styles.css` and plain scripts loaded in this order: `core.js`, `dashboard.js`, `progress.js`, `data.js`, `session.js`, `tabs.js`. They share one scope, so anything run at load time must already be declared. A new file also goes in `server.js` and `netlify.toml`.
 - Home is a set of `.pane` cards (Workout, Today's tasks, Notes, Work). Each opens its window.
 - The back arrow is pinned top left above everything. In the workout app it goes to Home, never to the previous tab.
+- A day opened from the gym calendar has its own "Calendar" button back to the months, as the back arrow is hidden there.
 
 ## Colour
 
@@ -68,23 +70,36 @@ Reuse these before making a new one.
 
 Subtle and springy, never changing the visual identity.
 
-- Timings: `--t-fast` .12s, `--t-mid` .2s, `--t-slow` .36s.
+- Timings: `--t-fast` .08s, `--t-mid` .14s, `--t-slow` .25s.
 - Easing: `--e-out` cubic-bezier(.2,.8,.2,1) (also `MO_EASE`), `--e-spring` cubic-bezier(.3,1.4,.5,1).
-- Screen entry: `rise()` (340ms, 12px up, 36ms stagger). Add a new window to `MO_VIEW`. Dashboard tiles stagger with `--i`.
+- Screen entry: `rise()` (240ms, 12px up, 25ms stagger). Add a new window to `MO_VIEW`.
+- Dashboard tiles enter only when scrolled into view (`tileShow()`): they glide in from their side of the grid, centre and full-width ones from below or above, 63ms apart. The glide replays after a tile has fully left the screen. Its numbers and fills (`tileFill()`) play once per visit, so put new ones there.
+- Graph lines fall with their points (`fallLines()`), starting at once with no delay. `fallLines()` moves the points itself, so each animated circle needs `data-l` set to the index of its line. Dots can be turned off per device (`liftlog.dots.v1`, never synced); give new dots the `sd` or `pd` class.
+- Animate `transform`, `translate`, `scale` or `opacity`; avoid `backdrop-filter`, large blurs and animated `clip-path`.
+- Never hold an animation back behind a fixed delay; only stagger. No blur filters in animations.
+- Grow bars and fills with `transform` or `translate`, not `height`, `width` or `flex-basis`. Heat map squares pop by week column (`.hw`).
+- Graph points drop into place left to right (`dropAt()` with the `.dt` or `.pd` class and `an`). On phones they fade once landed.
 - Opening from a card or row grows from it (`grow()`).
 - Menus pop from their corner (`mo-pop`). Add new menu classes to that rule.
 - Press: scale to about .97. Desktop cards tilt slightly under the mouse.
 - Errors `shake()`. Icon changes use `iconSwap()`.
 - Use `anim()` for script animation. Everything stops for reduced motion (`R` and `prefers-reduced-motion`).
+- Settings has four animation switches, saved per device and never synced (`liftlog.still.v1`): Rolling numbers, Graph draw-in, Card entrances, Glow and tilt. New heavy motion must check `motionOn('roll'|'graph'|'enter'|'glow')` or sit under the matching `body.still-*` class.
 
 ## Numbers
 
-- Any number that changes rolls like an odometer. Add its selector to `RULES` in `app-shell.js`; for inputs changed by buttons or sliders call `ODO.input(field, old)`.
+- Any number that changes rolls like an odometer (CSS keyframes, so no layout is forced per digit). Add its selector to `RULES` in `app-shell.js`; for inputs changed by buttons or sliders call `ODO.input(field, old)`.
 - Never count a number up by rewriting its text each frame. It fights the odometer and shows the wrong decimals. (The dashboard's `count()` is replaced by the odometer in `main.js`.)
 - The rep slider rolls more gently (`.rsn od-c::after`).
 - Two decimal places everywhere it can have decimals, and all percentages (`toFixed(2)`, `fNum(n,2)`, `pcs()`, which adds the sign).
 - Whole numbers: reps, counts, total weight lifted, consistency percentages, heaviest lift, average session weight.
 - Durations are written like 1d 02h 03m.
+
+## Dashboard values
+
+- `dashHtml()` works out every widget once. The result is kept in `liftlog.dash.v1` (this device only) and reused until the workout data changes, a base machine weight changes, the day changes or the dashboard code changes. It is shown on opening, before the data has arrived.
+- A new helper that `dashHtml()` depends on goes in the code list in `dashStamp()`. A new setting that it reads goes in the stamp too.
+- Both consistency figures count from 2 Nov 2026 or three months before today, whichever is later.
 
 ## Data and sync
 

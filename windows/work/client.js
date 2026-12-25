@@ -33,6 +33,7 @@ function paintWork(anim){
  drawWork(anim);
 }
 function drawWork(anim){
+ if(!motionOn('graph'))anim=false;
  const box=$('#wchart');if(!box)return;
  box.onpointermove=box.onpointerdown=box.onpointerleave=null;
  const V=wData();
@@ -58,17 +59,19 @@ function drawWork(anim){
  ks.forEach(k=>{
   const {pts,top:tp}=sc[k],col=WK[k].col,L=pts.map((p,i)=>`${i?'L':'M'}${X(p.t).toFixed(1)} ${Y(p.v,tp).toFixed(1)}`).join('');
   if(!both&&pts.length>1)body+=`<path d="${L}L${X(pts.at(-1).t).toFixed(1)} ${ch-m.b}L${X(pts[0].t).toFixed(1)} ${ch-m.b}Z" fill="url(#wg${k})" class="ar${anim?' an':''}"/>`;
-  body+=`<path d="${L}" pathLength="1" class="ln${anim?' an':''}" style="stroke:${col}"/>`;
-  if(pts.length<=45)body+=pts.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v,tp).toFixed(1)}" r="2.6" class="dt${anim?' an':''}" style="fill:${col}"/>`).join('');
+  body+=`<path d="${L}" pathLength="1" class="ln" data-k="${k}" style="stroke:${col}"/>`;
+  if(pts.length<=45)body+=pts.map((p,i)=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v,tp).toFixed(1)}" r="2.6" data-l="${ks.indexOf(k)}" class="dt${pts.length>1?' sd':''}${anim?' an':''}" style="fill:${col};--d:${dropAt(i,pts.length)}"/>`).join('');
   const s=V.S[k],ya=Y(s.avg,tp);
   if(!tot&&s.avg>0&&s.avg<=tp)body+=`<path d="M${m.l} ${ya}H${cw-m.r}" class="wavg" style="stroke:${col}"/>${both?'':`<text x="${cw-m.r-4}" y="${ya-5}" text-anchor="end" class="ax" style="fill:${col}">avg ${wHM(wMin(s.avg))}</text>`}`;
  });
  box.innerHTML=`<svg width="${cw}" height="${ch}"><defs>${defs}</defs>${g}${body}${ks.map((k,j)=>`<circle class="hv" id="whv${j}" r="6" style="stroke:${WK[k].col}"/>`).join('')}</svg><div class="tip"></div>`;
+ if(anim)fallLines(box.querySelector('svg'),ks.map(k=>({el:box.querySelector(`.ln[data-k=${k}]`),area:both?null:box.querySelector('.ar'),base:ch-m.b,col:WK[k].col,pts:fallPts(sc[k].pts,X,v=>Y(v,sc[k].top))})));
  const tip=box.querySelector('.tip'),hvs=ks.map((k,j)=>box.querySelector('#whv'+j)),times=[...new Set(ks.flatMap(k=>sc[k].pts.map(p=>p.t)))].sort((a,b)=>a-b);
- box.onpointerdown=box.onpointermove=ev=>{
+ let seen;box.onpointerdown=box.onpointermove=ev=>{
   const x=ev.clientX-box.getBoundingClientRect().left;let bt=times[0],bd=1e9;
   for(const t of times){const d=Math.abs(X(t)-x);if(d<bd){bd=d;bt=t}}
   if(bd>(ev.pointerType==='mouse'?40:80)){tip.style.opacity=0;hvs.forEach(h=>h.style.opacity=0);return}
+  if(bt===seen&&tip.style.opacity==='1')return;seen=bt;
   let html=`<b>${dstr(bt)}</b>`,ay=null;
   ks.forEach((k,j)=>{
    const {pts,top:tp}=sc[k],p=tot?pts.filter(q=>q.t<=bt).at(-1):pts.find(q=>q.t===bt),h=hvs[j];
@@ -139,7 +142,7 @@ function drawWorkHome(){
   ks.forEach(k=>{
    const pts=V.S[k].pts;if(!pts.length)return;
    s+=`<path d="${pts.map((p,i)=>`${i?'L':'M'}${X(p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`).join('')}" class="ln" style="stroke:${WK[k].col};stroke-width:2"/>`;
-   if(pts.length<=31)s+=pts.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.4" style="fill:${WK[k].col}"/>`).join('');
+   if(pts.length<=31)s+=pts.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.4"${pts.length>1?' class="sd"':''} style="fill:${WK[k].col}"/>`).join('');
   });
   box.innerHTML=`<svg width="${cw}" height="${ch}" role="img" aria-label="Work complete and TT/I over time, on one scale in hours">${g}${s}</svg>`;
  };

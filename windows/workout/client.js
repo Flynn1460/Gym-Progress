@@ -3,14 +3,20 @@ const COL={Push:'#58a67d',Pull:'#66cdb1',Mixed:'#92d3af',Legs:'#cde58a'};
 const fSes=dateFormat({weekday:'short',day:'numeric',month:'short',year:'numeric'});
 let calScroll=0;
 const sameType=d=>{const t=dayType[d]||'Workout';return days.filter(x=>(dayType[x]||'Workout')===t)};
-function lastGain(){
- const d=days.at(-1),prev=sameType(d).slice(-6,-1),gains=[],
+function gainFor(d){
+ const prev=sameType(d).slice(-6,-1),gains=[],
   best=(e,day,load)=>Math.max(0,...rowsFor(e).filter(r=>r.d===day&&(!load||r.w>0)).flatMap(r=>r.r.map(x=>load?e1x(e,r.w,x):x)));
  for(const e of new Set((indexed().byDate.get(d)||[]).map(r=>r.e))){
   const load=isLoad(e),now=best(e,d,load),old=prev.map(x=>best(e,x,load)).filter(v=>v>0);
   if(now>0&&old.length)gains.push(now/(old.reduce((a,b)=>a+b,0)/old.length)-1);
  }
- return{type:dayType[d]||'Workout',n:prev.length,gain:gains.length?r2(gains.reduce((a,b)=>a+b,0)/gains.length*100):null};
+ return{d,type:dayType[d]||'Workout',n:prev.length,gain:gains.length?r2(gains.reduce((a,b)=>a+b,0)/gains.length*100):null};
+}
+const lastGain=()=>gainFor(days.at(-1));
+function otherGains(){
+ const all=['Push','Pull','Legs'].map(type=>({type,d:[...days].reverse().find(x=>dayType[x]===type)??-1})),
+  last=dayType[days.at(-1)],skip=all.some(a=>a.type===last)?last:all.reduce((a,b)=>b.d>a.d?b:a).type;
+ return all.filter(a=>a.type!==skip).map(a=>a.d<0?{d:-1,type:a.type,n:0,gain:null}:gainFor(a.d));
 }
 function sessionHtml(d){
  const names=[...new Set((indexed().byDate.get(d)||[]).map(r=>r.e))];
@@ -21,10 +27,10 @@ function dayInfo(d,dir=0){
  if(!cv.hidden)calScroll=dlg.scrollTop;
  const t=dayType[d]||'Workout',same=sameType(d),i=same.indexOf(d),prev=same[i-1],next=same[i+1],
   arrow=(k,to,path)=>`<button type="button" class="sd-arrow" data-nav="${k}"${to==null?' disabled':''} aria-label="${to==null?`No ${k<0?'earlier':'later'} ${t} session`:`${k<0?'Previous':'Next'} ${t} session, ${dstr(to)}`}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
- sd.innerHTML=`<div class="sd-top"><div class="sd-nav">${arrow(-1,prev,'M15 18l-6-6 6-6')}<div class="sd-ttl" aria-live="polite"><b>${fSes(d*864e5)}</b><div class="sd-sub"><span class="chip" style="--c:${COL[t]||'#58e0b0'}">${esc(t)}</span><span><span class="sd-tn">${t} </span>session ${i+1} of ${same.length}</span></div></div>${arrow(1,next,'M9 18l6-6-6-6')}</div></div><div id="sdb">${sessionHtml(d)}</div>`;
+ sd.innerHTML=`<div class="sd-top"><div class="sd-nav">${arrow(-1,prev,'M15 18l-6-6 6-6')}<div class="sd-ttl" aria-live="polite"><b>${fSes(d*864e5)}</b><div class="sd-sub"><span class="chip" style="--c:${COL[t]||'#58e0b0'}">${esc(t)}</span><span><span class="sd-tn">${t} </span>session ${i+1} of ${same.length}</span></div></div>${arrow(1,next,'M9 18l6-6-6-6')}</div></div><button type="button" class="npill sd-cal" data-cal><span aria-hidden="true">\u2039</span> Calendar</button><div id="sdb">${sessionHtml(d)}</div>`;
  sd.dataset.day=d;cv.hidden=true;sd.hidden=false;dlg.classList.add('sdv');dlg.scrollTop=0;
- if(dir)anim($('.sd-ttl'),[{opacity:.15},{opacity:1}],{duration:240,easing:'ease-out'});
- if(dir)anim($('#sdb'),[{opacity:0,transform:`translateX(${dir*22}px)`},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.9,.3,1)'});
+ if(dir)anim($('.sd-ttl'),[{opacity:.15},{opacity:1}],{duration:170,easing:'ease-out'});
+ if(dir)anim($('#sdb'),[{opacity:0,transform:`translateX(${dir*22}px)`},{opacity:1,transform:'none'}],{duration:170,easing:'cubic-bezier(.2,.9,.3,1)'});
  (dir&&sd.querySelector(`[data-nav="${dir}"]:not(:disabled)`)||sd).focus({preventScroll:true});
 }
 function stepDay(dir){
@@ -57,7 +63,7 @@ dlg.addEventListener('keydown',e=>{
 dlg.addEventListener('cancel',e=>{if(calBack())e.preventDefault()});
 dlg.addEventListener('close',()=>dlg.classList.remove('sdv'));
 function openCal(){
- if(!days.length)return;
+ if(!days?.length)return;
  const now=new Date(today*864e5),first=new Date(days[0]*864e5);let y=now.getUTCFullYear(),m=now.getUTCMonth(),out='';
  while(y*12+m>=first.getUTCFullYear()*12+first.getUTCMonth()){
   const s=Date.UTC(y,m,1)/864e5,len=new Date(Date.UTC(y,m+1,0)).getUTCDate();let cells='MTWTFSS'.split('').map(c=>`<i>${c}</i>`).join('')+'<i></i>'.repeat((new Date(s*864e5).getUTCDay()+6)%7),n=0;
@@ -66,7 +72,7 @@ function openCal(){
   if(--m<0){m=11;y--}
  }
  dlg.onclose=null;dlg.classList.remove('sdv');
- dlg.innerHTML=`<div id="cv"><div class="fl"><b class="g">Gym calendar since ${dstr(days[0])}</b></div><p class="lg">${Object.entries(COL).map(([n,c])=>`<span style="background:${c}"></span>${n}`).join(' ')}</p>${out}</div><div id="sd" tabindex="-1" hidden></div>`;
+ dlg.innerHTML=`<div id="cv"><div class="fl"><b class="g">Gym calendar since ${dstr(days[0])}</b></div><p class="lg">${Object.entries(COL).map(([n,c])=>`<em><span style="background:${c}"></span>${n}</em>`).join('')}</p>${out}</div><div id="sd" tabindex="-1" hidden></div>`;
  dlg.showModal();dlg.scrollTop=0;
 }
 $('#grid').addEventListener('click',e=>{if(e.target.closest('.tile.cal'))openCal()});
@@ -84,8 +90,8 @@ function renameEx(btn,ei){
 const WT=[47.6,50.4,50.5,50.8,52.5,55,54.4,54.8,55.4,54,54,54,55.3,56.75,58.85,60.25,61,62.5,63,63,64,65.25,66.75,68,69.25,70,71.25,72,72.1,72,70.4,68.75,67];
 const HT=[61.5,61.5,62.5,62.5,63,63.5,63.5,64,64,64.25,63.6,65,65.1,65.25,65.25,65.5,65.75,65.85,66.25,66.25,66.3,66.45,66.6,66.7,66.85,66.95,67.1,67.2,67.3,67.35,67.4,67.45,67.5];
 let measB,measA;
-const meas=()=>{if(measB===B&&measA)return measA;const m=new Map(WT.map((w,i)=>{const id=I(new Date(Date.UTC(2024,3+i,1)));return[id,{id,w,h:HT[i]}]}));B.forEach(x=>m.set(x.id,x));measB=B;return measA=[...m.values()].sort((a,b)=>a.id.localeCompare(b.id))};
-function bodyAt(d){const m=meas();if(d<dn(m[0].id))return null;for(let i=1;i<m.length;i++){const a=dn(m[i-1].id),b=dn(m[i].id);if(d<=b)return m[i-1].w+(m[i].w-m[i-1].w)*(d-a)/(b-a)}return m.at(-1).w}
+const meas=()=>{if(measB===B&&measA)return measA;const m=new Map(WT.map((w,i)=>{const id=I(new Date(Date.UTC(2024,3+i,1)));return[id,{id,w,h:HT[i]}]}));B.forEach(x=>m.set(x.id,x));measB=B;return measA=[...m.values()].sort((a,b)=>a.id.localeCompare(b.id)).map(x=>({...x,n:dn(x.id)}))};
+function bodyAt(d){const m=meas();if(d<m[0].n)return null;for(let i=1;i<m.length;i++){const a=m[i-1].n,b=m[i].n;if(d<=b)return m[i-1].w+(m[i].w-m[i-1].w)*(d-a)/(b-a)}return m.at(-1).w}
 function measure(){
  const c=meas().at(-1),lo=Math.round((c.w-10)*4)/4;
  dlg.innerHTML=`<form method="dialog"><h3>Measurements</h3><label>Date of weighing <input class="fi" type="date" id="md" value="${todayISO()}" max="${todayISO()}" required></label>

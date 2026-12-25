@@ -38,6 +38,12 @@ const APP_SCRIPTS = new Map([
   ['/app-shell.js', path.join(HERE, 'app-shell.js')],
   ['/main.js', path.join(HERE, 'main.js')],
   ['/windows/todo/client.js', path.join(HERE, 'windows', 'todo', 'client.js')],
+  ['/windows/workout/core.js', path.join(HERE, 'windows', 'workout', 'core.js')],
+  ['/windows/workout/dashboard.js', path.join(HERE, 'windows', 'workout', 'dashboard.js')],
+  ['/windows/workout/progress.js', path.join(HERE, 'windows', 'workout', 'progress.js')],
+  ['/windows/workout/data.js', path.join(HERE, 'windows', 'workout', 'data.js')],
+  ['/windows/workout/session.js', path.join(HERE, 'windows', 'workout', 'session.js')],
+  ['/windows/workout/tabs.js', path.join(HERE, 'windows', 'workout', 'tabs.js')],
   ['/windows/workout/client.js', path.join(HERE, 'windows', 'workout', 'client.js')],
   ['/windows/workout/percentile-model.js', path.join(HERE, 'windows', 'workout', 'percentile-model.js')],
   ['/windows/workout/percentile-age.js', path.join(HERE, 'windows', 'workout', 'percentile-age.js')],
@@ -45,6 +51,7 @@ const APP_SCRIPTS = new Map([
   ['/windows/notes/client.js', path.join(HERE, 'windows', 'notes', 'client.js')],
   ['/windows/work/client.js', path.join(HERE, 'windows', 'work', 'client.js')],
 ]);
+const STYLES_CSS = path.join(HERE, 'windows', 'workout', 'styles.css');
 const SETTINGS_JSON = path.join(HERE, 'assets', 'settings.json');
 const LOGO_SVG = path.join(HERE, 'assets', 'logo.svg');
 const APPLE_ICON = path.join(HERE, 'assets', 'apple-touch-icon.png');
@@ -510,6 +517,9 @@ async function handleRequest(request, response) {
     } else if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/lift-log.html')) {
       await replyFile(HTML, 'text/html; charset=utf-8');
       details = 'website';
+    } else if (request.method === 'GET' && url.pathname === '/windows/workout/styles.css') {
+      await replyFile(STYLES_CSS, 'text/css; charset=utf-8');
+      details = 'website styles';
     } else if (request.method === 'GET' && APP_SCRIPTS.has(url.pathname)) {
       await replyFile(APP_SCRIPTS.get(url.pathname), 'text/javascript; charset=utf-8');
       details = 'website script';
