@@ -78,19 +78,24 @@ async function sync(){
 setInterval(()=>{if(!busy&&!document.hidden)cfgPush();if((!document.hidden||dirty)&&Date.now()-lastSync>=(dirty||peers>1?5e3:25e3))sync()},1000);
 let from,was='home';
 addEventListener('pointerdown',e=>{from=(e.target.closest('button,.pane,.tile,.row')||e.target).getBoundingClientRect()},true);
-function grow(el,r){if(R||!motionOn('enter')||!el||!r||el.id==='dash')return;const t=el.getBoundingClientRect();if(!t.width||!t.height)return;
+function grow(el,r){if(R||!motionOn('enter')||!el||!r||el.id==='dash'||el.id==='calc')return;const t=el.getBoundingClientRect();if(!t.width||!t.height)return;
  const a=el.animate([{transformOrigin:'0 0',transform:`translate(${r.left-t.left}px,${r.top-t.top}px) scale(${r.width/t.width},${Math.min(r.height/t.height,1.5)})`,opacity:.2},{transformOrigin:'0 0',transform:'none',opacity:1}],{duration:265,easing:'cubic-bezier(.2,.9,.2,1)'});
  el.style.pointerEvents='none';a.onfinish=a.oncancel=()=>{el.style.pointerEvents=''}}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)grow($('.view.on'),b.getBoundingClientRect())});
-$('#todo').addEventListener('click',e=>{if(e.target.closest('[data-v]'))grow($('#tl'),from)});
+$('#todo').addEventListener('click',e=>{const v=e.target.closest('[data-v]');if(v)grow($(`#todo [data-p=${v.closest('[data-p]').dataset.p}] .tl`),from)});
 $('#list').addEventListener('click',()=>grow($('#chart'),from));
 const lastHtml=({type,gain})=>`<div class="lastw"><span>${esc(type)}</span>${gain==null?'':`<b class="${gain>0?'gu':gain<0?'gd':''}" title="Against the average of your previous 5 ${esc(type)} sessions">${pcs(gain)}</b>`}</div>`;
+function todoCard(due,pj){
+ const head='<button data-go="todo">Today’s tasks</button>',add=addBar('Add a task for today'),list=due.map(t=>rowHtml(t,true)).join('')||'<p class="sub">Nothing due today.</p>';
+ if(!pj.length)return`<section class="pane" data-card="todo"><h2>${head}</h2>${add}<div>${list}</div></section>`;
+ return`<section class="pane tp" data-card="todo"><h2 class="hp-th">${head}</h2><div class="hp-ta">${add}</div><div class="hp-tl">${list}</div><h2 class="hp-ph"><button data-go="todo">Projects</button></h2><div class="hp-pl">${pj.map(t=>rowHtml(t,true)).join('')}</div></section>`;
+}
 function paintHome(){
- const gt=gymToday(),later=!gt||gt.done,gm=rows&&days.length?later?gymNext():gt:null,due=live().filter(t=>!t.done&&dueNow(t)).sort(order),last=rows&&days.length?days.at(-1):null;
+ const gt=gymToday(),later=!gt||gt.done,gm=rows&&days.length?later?gymNext():gt:null,due=tasks().filter(t=>!t.done&&dueNow(t)).sort(order),pj=projects().filter(t=>!t.done).sort(order),last=rows&&days.length?days.at(-1):null;
  const n=new Date(),s=Date.UTC(n.getFullYear(),n.getMonth(),1)/864e5,len=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();
  const cal='<div class="mini">'+'<span></span>'.repeat((new Date(s*864e5).getUTCDay()+6)%7)+Array.from({length:len},(_,k)=>`<b class="${dset?.has(s+k)?'went':''}" title="${dstr(s+k)}"></b>`).join('')+'</div>';
- $('#home').innerHTML=`<section class="pane wk1" data-card="workout"><div class="wk-l"><h2><button data-go="workout">Workout</button></h2>${last?gm?`<div class="big${later?' nx':''}">${esc(gm.label)}</div>${!later&&gm.also.length?`<p class="sub also">Could also train: ${gm.also.join(', ')}</p>`:''}`:'':'<p class="sub">No workout history loaded.</p>'}${last?lastHtml(lastGain()):''}</div><div class="wk-r">${cal}</div>${SES?`<button class="btn" data-go="workout" data-tab="ses">Resume ${SES.type} session</button>`:''}</section>
- <section class="pane" data-card="todo"><h2><button data-go="todo">Today’s tasks</button></h2>${addBar('Add a task for today')}<div>${due.map(t=>rowHtml(t,true)).join('')||'<p class="sub">Nothing due today.</p>'}</div></section>
+ $('#home').innerHTML=`<section class="pane wk1" data-card="workout"><div class="wk-l"><h2><button data-go="workout">Workout</button></h2>${last?gm?`<div class="big${later?' nx':''}">${esc(gm.label)}</div>${!later&&gm.also.length?`<p class="sub also">Could also train: ${gm.also.join(', ')}</p>`:''}`:'':dataPending?'<p class="sub shim">Loading your history...</p>':'<p class="sub">No workout history loaded.</p>'}${last?lastHtml(lastGain()):''}</div><div class="wk-r">${cal}</div>${SES?`<button class="btn" data-go="workout" data-tab="ses">Resume ${SES.type} session</button>`:''}</section>
+ ${todoCard(due,pj)}
  <section class="pane" data-card="notes"><h2><button data-go="notes">Notes</button></h2><div class="stk">${liveN().slice(0,4).map((x,i)=>`<button type="button" class="np" style="--i:${i}" data-note="${esc(x.id)}" title="Open this note"><span>${esc(title(x))}</span><small>${esc(noteWhen(x))}</small></button>`).join('')||'<span class="sub">No notes yet.</span>'}</div></section>
  ${workCard()}`;
  drawWorkHome();
@@ -192,7 +197,7 @@ function dissolve(el){if(R||!el?.value)return;const r=el.getBoundingClientRect()
  g.animate([{},{opacity:0,filter:'blur(8px)',transform:'translateY(-12px)'}],{duration:350,easing:'ease-out',fill:'forwards'}).onfinish=()=>g.remove()}
 function iconSwap(el,v){if(!el)return;if(R){el.textContent=v;return}el.animate([{},{transform:'scale(.3) rotate(-90deg)',opacity:0}],{duration:90}).onfinish=()=>{el.textContent=v;el.animate([{transform:'scale(.3) rotate(90deg)',opacity:0},{transform:'none',opacity:1}],{duration:160,easing:'cubic-bezier(.3,1.8,.5,1)'})}}
 function tick(box,row,id){const on=box.checked,s=row.dataset.s;box.disabled=true;row.classList.toggle('dn',on);
- setTimeout(()=>{const t=T.find(x=>x.id===id);if(!t)return;if(s!==undefined){t.subs[s].d=on;put(t);return}if(!!t.done===on)return;const due=dueNow(t);toggle(t);if(on&&due&&!live().some(x=>!x.done&&dueNow(x))){confetti();toast('All done for today')}},R?0:450)}
+ setTimeout(()=>{const t=T.find(x=>x.id===id);if(!t)return;if(s!==undefined){t.subs[s].d=on;put(t);return}if(!!t.done===on)return;const due=!isProj(t)&&dueNow(t);toggle(t);if(on&&due&&!tasks().some(x=>!x.done&&dueNow(x))){confetti();toast('All done for today')}},R?0:450)}
 count=(el,to,d,delay)=>{const s=fNum(to,d);el.textContent=s;ODO.play(el,s.replace(/\d/g,'0'),s,-delay)};
 for(const s of['.brand','#exname','#meta'])new MutationObserver(()=>popIn($(s))).observe($(s),{childList:true});
 const reveal=()=>motionOn('enter')&&setTimeout(()=>$$('.view.on h2,.view.on .sv-title').forEach(h=>anim(h,[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 -10% 0 0)'}],{duration:420,easing:'ease-out'})),0);
@@ -211,8 +216,6 @@ addEventListener('mousedown',e=>{if(!e.target.closest?.('.menu'))$('.menu')?.rem
  const h=m.offsetHeight,w=Math.max(m.offsetWidth,r.width);m.style.cssText=`left:${r.left}px;top:${Math.max(8,Math.min(r.top,innerHeight-h-8))}px;width:${w}px`;
  anim(m,[{width:r.width+'px',height:r.height+'px',opacity:.4},{width:w+'px',height:h+'px',opacity:1}],{duration:195,easing:'cubic-bezier(.2,.9,.2,1)'})});
 addEventListener('scroll',()=>$('.menu')?.remove(),true);
-if(location.hash==='#workout'){document.body.dataset.app='workout';$('#grid').innerHTML='<i class="sk"></i>'.repeat(6)}else{document.body.dataset.app='home';show('home');$('#home').innerHTML='<i class="sk"></i>'.repeat(4)}
-const draft=loadDraft();load().then(async()=>{await draft;if(SES)$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='ses'))},()=>{$('#grid').innerHTML='<p class="note bad" style="grid-column:1/-1">Can’t reach the data server. Run <b>npm.cmd start</b> in this folder, then open http://localhost:8765</p>'}).then(()=>{route();sync();reveal();motionOn('enter')&&$$('#home>.pane').forEach((p,i)=>anim(p,[{opacity:0,scale:.97},{opacity:1,scale:1}],{duration:350,delay:i*63,fill:'backwards'}))});
 document.head.insertAdjacentHTML('beforeend',`<style>
 :root{--t-fast:.08s;--t-mid:.14s;--t-slow:.25s;--e-out:cubic-bezier(.2,.8,.2,1);--e-spring:cubic-bezier(.3,1.4,.5,1)}
 :where(button,.btn,summary){transition:background-color var(--t-mid) var(--e-out),border-color var(--t-mid) var(--e-out),color var(--t-mid) var(--e-out),box-shadow var(--t-mid) var(--e-out),filter var(--t-mid) var(--e-out),opacity var(--t-mid) var(--e-out),scale var(--t-fast) var(--e-out),translate var(--t-mid) var(--e-out)}
@@ -255,9 +258,10 @@ function rise(els,step=25,y=12){
   if(r.top>innerHeight){el.classList.add('mo-wait');moSeen.observe(el);continue}
   anim(el,[{opacity:0,translate:`0 ${y}px`},{opacity:1,translate:'0 0'}],{duration:240,delay:Math.min(i++,9)*step,easing:MO_EASE,fill:'backwards'})}
 }
-const MO_VIEW={home:'#home>.pane',todo:'#todo h3,#todo .row',notes:'#nl h3,#nl .nr',work:'#work>*',prog:'#list>button,#prog>.stage',ses:'#sesRoot>*',calc:'#calc>.pane'};
+const MO_VIEW={home:'#home>.pane',todo:'#todo h3,#todo .row',notes:'#nl h3,#nl .nr',work:'#work>*',prog:'#list>button,#prog>.stage',ses:'#sesRoot>*'};
 function moView(){
- const app=document.body.dataset.app,sel=MO_VIEW[app==='workout'?$('.view.on')?.id:app];
+ const app=document.body.dataset.app,id=app==='workout'?$('.view.on')?.id:app,sel=MO_VIEW[id];
+ if(id==='calc')calcEnter();
  if(sel)rise($$(sel),app==='workout'&&$('#prog.on')?13:25);
 }
 addEventListener('hashchange',moView);
@@ -279,6 +283,7 @@ function popWhenSeen(){
 function tileFill(t,delay){
  if(!t.classList.contains('mo-idle'))return;
  t.classList.remove('mo-idle');
+ if(t.matches('.pane')){PCT.fill(t,delay);return}
  if(!motionOn('enter')){t.querySelectorAll('[data-n]').forEach(el=>{el.textContent=fNum(+el.dataset.n,+el.dataset.d)});t.querySelectorAll('.rf').forEach(e=>e.style.strokeDashoffset=327*(1-e.dataset.p));return}
  t.querySelectorAll('[data-n]').forEach(el=>count(el,+el.dataset.n,+el.dataset.d,delay+60));
  setTimeout(()=>{t.querySelectorAll('.rf').forEach(e=>e.style.strokeDashoffset=327*(1-e.dataset.p));},R?0:delay+100);
@@ -288,7 +293,7 @@ function tileFill(t,delay){
  if(t.classList.contains('cal'))popWhenSeen();
 }
 function tileShow(t,fromTop,delay){
- const g=$('#grid'),w=g.offsetWidth,side=(t.offsetLeft-g.offsetLeft+t.offsetWidth/2)/w-.5,far=innerWidth>800?56:30,
+ const g=t.parentElement,w=g.offsetWidth,side=(t.offsetLeft-g.offsetLeft+t.offsetWidth/2)/w-.5,far=innerWidth>800?56:30,
   x=t.offsetWidth>w*.8?0:side<-.2?-far:side>.2?far:0,y=(x?14:44)*(fromTop?-1:1);
  t.classList.remove('mo-wait');
  t.style.setProperty('--d',delay+'ms');
@@ -299,6 +304,14 @@ const tileIn=new IntersectionObserver(es=>es.filter(e=>e.intersectionRatio>=.1&&
  .sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top||a.boundingClientRect.left-b.boundingClientRect.left)
  .forEach((e,i)=>tileShow(e.target,e.boundingClientRect.top<0,Math.min(i,7)*63)),{rootMargin:'0px 0px -8% 0px',threshold:[0,.1,.25]});
 const tileOut=new IntersectionObserver(es=>es.forEach(({target:t,isIntersecting})=>{if(!isIntersecting&&!t.getAnimations().length)t.classList.add('mo-wait')}));
+function calcEnter(){
+ const still=R||!motionOn('enter');
+ for(const t of $$('#calc>.pane')){
+  tileIn.unobserve(t);tileOut.unobserve(t);t.getAnimations().forEach(a=>a.cancel());
+  t.classList.toggle('mo-wait',!still);t.classList.toggle('mo-idle',!still);
+  if(!still){tileOut.observe(t);tileIn.observe(t)}
+ }
+}
 new MutationObserver(()=>{
  tileIn.disconnect();tileOut.disconnect();popIO?.disconnect();
  for(const t of $$('#grid>.tile')){
@@ -333,7 +346,7 @@ new MutationObserver(()=>{const sh=$('#sheet'),on=sh.classList.contains('on');if
 let moPct=null,moMark=0;
 new MutationObserver(()=>{
  const big=$('#pw-res .big');if(!big||big.dataset.mo)return;big.dataset.mo=1;
- const t=big.firstChild,txt=t.textContent,v=/^[\d.]+$/.test(txt)?+txt:null,i=$('#pw-res .pw-track i'),left=i?parseFloat(i.style.left):0,from=moPct,was=moMark;
+ const v=Number.isFinite(+big.dataset.p)?+big.dataset.p:null,i=$('#pw-res .pw-track i'),left=i?parseFloat(i.style.left):0,from=moPct,was=moMark;
  moPct=v;moMark=left;
  if(R||v===null||from===null||from===v)return;
  anim(i,[{left:was+'%'},{left:left+'%'}],{duration:335,easing:MO_EASE});
@@ -352,4 +365,24 @@ body.still-enter :is(.sp,.sp svg){animation:none;translate:none}body.still-enter
 .tile::after{--mx:inherit;--my:inherit;inset:auto;left:-182px;top:-182px;width:364px;height:364px;translate:var(--mx) var(--my);background:radial-gradient(280px circle,#ffffff1a,transparent 65%)}
 .tile:hover::after{will-change:translate}
 </style>`);
-bootDash();
+function bootApp(){
+ bootData();
+ const draft=loadDraft(),sesTab=()=>{if(SES)$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='ses'))};
+ sesTab();
+ if(!rows){$('#grid').innerHTML='<i class="sk"></i>'.repeat(6);$('#list').innerHTML='<p class="sub shim">Loading your history...</p>'}
+ route();bootDash();reveal();
+ if(motionOn('enter'))$$('#home>.pane').forEach((p,i)=>anim(p,[{opacity:0,scale:.97},{opacity:1,scale:1}],{duration:350,delay:i*63,fill:'backwards'}));
+ sync();
+ load().catch(()=>{
+  dataPending=false;
+  if(rows){toast('Showing the copy saved on this device. Could not reach the server.',true);return}
+  $('#list').innerHTML='';
+  $('#grid').innerHTML='<p class="note bad" style="grid-column:1/-1">Can\u2019t reach the data server. Run <b>npm.cmd start</b> in this folder, then open http://localhost:8765</p>';
+  if(document.body.dataset.app==='home')paintHome();
+ });
+ draft.then(()=>{
+  const app=document.body.dataset.app;
+  if(app!=='workout'){sesTab();if(app==='home')paint()}else if($('#ses.on')&&!SHEET)paintSes();
+ });
+}
+bootApp();

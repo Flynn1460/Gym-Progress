@@ -177,7 +177,15 @@ function parseStrengthLevelStandards(html, source) {
   };
 }
 
-const api = { P, CATS, Phi, PhiInv, AgeModel, AgeModelFromFactors, Engine, parseStrengthLevelStandards, fitShift };
+const LIFTER_SHARE = 0.25, NON_LIFTER_RATIO = 0.65, LOG_SPREAD = 0.32;
+const GENERAL_SHIFT = -Math.log(NON_LIFTER_RATIO) / LOG_SPREAD;
+function general(pct) {
+  const p = Math.min(1, Math.max(0, pct / 100));
+  if (p <= 0 || p >= 1) return p * 100;
+  return 100 * (LIFTER_SHARE * p + (1 - LIFTER_SHARE) * Phi(PhiInv(p) + GENERAL_SHIFT));
+}
+
+const api = { general, P, CATS, Phi, PhiInv, AgeModel, AgeModelFromFactors, Engine, parseStrengthLevelStandards, fitShift };
 if (typeof module !== 'undefined') module.exports = api;
 root.BenchCalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

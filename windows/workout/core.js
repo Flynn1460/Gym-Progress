@@ -13,7 +13,7 @@ const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charC
 const DASH_KEY='liftlog.dash.v1';
 let dataSig='',dashMemo=null,dashBooted=false,dashCode='';
 let rows,byDay,setsDay,dayType,exSets,exCount,mv,dow,kg,sets,reps,days,dset,exLast;
-function build(D){dataSig=hash(JSON.stringify(D));rows=D.map(([d,t,e,w,r])=>({d:dn(d),t,e,w,r}));
+function build(D){dataSig=hash(JSON.stringify(D));rows=D.map(([d,t,e,w,r,a])=>({d:dn(d),t,e,w,r,a}));
 byDay={};exLast={};setsDay={};dayType={};exSets={};exCount={};mv={};dow=[0,0,0,0,0,0,0];kg=sets=reps=0;const seen=new Set();
 rows.forEach(r=>{const n=r.r.length,rp=r.r.reduce((a,b)=>a+b,0),v=r.w>0?r.w*rp:0;kg+=v;sets+=n;reps+=rp;byDay[r.d]=(byDay[r.d]||0)+v;setsDay[r.d]=(setsDay[r.d]||0)+n;dayType[r.d]=r.t;exSets[r.e]=(exSets[r.e]||0)+n;exLast[r.e]=Math.max(exLast[r.e]||0,r.d);if(!seen.has(r.d+r.e)){seen.add(r.d+r.e);exCount[r.e]=(exCount[r.e]||0)+1}const m=new Date(r.d*864e5).toISOString().slice(0,7);mv[m]=(mv[m]||0)+v});
 days=Object.keys(byDay).map(Number).sort((a,b)=>a-b);dset=new Set(days);

@@ -7,8 +7,8 @@ function rangeCutoff(latest){
  if(window.progressRange==='3month')return latest-92;
  return -Infinity;
 }
-function refreshList(){cur=null;$('#baseBtn').hidden=true;$('#gapbox').hidden=true;$('#strength').hidden=true;$('#exname').textContent='Progress';$('#meta').textContent='Choose an exercise from the list.';$('#stats').innerHTML='';const rc=e=>today-exLast[e]<=14,exList=Object.entries(exCount).filter(([e,n])=>n>=5||rc(e)).sort((a,b)=>rc(b[0])-rc(a[0])||b[1]-a[1]);
-$('#list').innerHTML='<button data-body><span>📌 Weight & height</span></button>'+exList.map(([e,n])=>`<button${rc(e)?' class="rc" title="Done in the last 2 weeks"':''} data-e="${e.replace(/"/g,'&quot;')}"><span>${e}</span><b>${window.PCT?.linked(e)?'<i class="pcb" title="Percentile scoring linked">%</i>':''}${n}</b></button>`).join('')}
+function refreshList(){cur=null;$('#baseBtn').hidden=true;$('#gapbox').hidden=true;$('#strength').hidden=true;$('#exname').textContent='Progress';$('#meta').textContent='Choose an exercise from the list.';$('#stats').innerHTML='';const rc=e=>today-exLast[e]<=14,live=new Set(rows.filter(r=>!r.a).map(r=>r.e)),gone=e=>!live.has(e),exList=Object.entries(exCount).filter(([e,n])=>n>=5||rc(e)).sort((a,b)=>gone(a[0])-gone(b[0])||rc(b[0])-rc(a[0])||b[1]-a[1]);
+$('#list').innerHTML='<button data-body><span>📌 Weight & height</span></button>'+exList.map(([e,n],i)=>`${gone(e)&&!(i&&gone(exList[i-1][0]))?'<p class="sub lhead">Archived</p>':''}<button${rc(e)?' class="rc" title="Done in the last 2 weeks"':''} data-e="${e.replace(/"/g,'&quot;')}"><span>${e}</span><b>${window.PCT?.linked(e)?'<i class="pcb" title="Percentile scoring linked">%</i>':''}${n}</b></button>`).join('')}
 $('#baseBtn').onclick=()=>{if(cur)PCT.base(cur.e)};
 $('#list').onclick=ev=>{const b=ev.target.closest('button');if(b)b.dataset.body!==undefined?showBody():pick(b.dataset.e)};
 function paintTitle(e){const n=noteFor(e);$('#exname').innerHTML=esc(e)+(n?` <span class="xnote">${esc(n)}</span>`:'')}
@@ -30,12 +30,14 @@ function monthly(pts,load,u){
 }
 function paintHead(){
  if(!cur)return;const {pts,load}=cur,v=strengthView(),kind=v.abs?'abs':v.rel?'rel':'pct',u=load?'kg':'reps';
- $('#meta').textContent=pts.length?`${pts.length} sessions, ${dstr(pts[0].t)} to ${dstr(pts.at(-1).t)}. ${load?'Estimated 1-rep max from your first set (Wathan formula).'+(v.rel?' Relative strength is that 1-rep max as a percentage of your bodyweight at the time.':'')+(v.pct?' Percentile compares it with male lifters of your age and bodyweight on the day (Strength Level standards).':''):'Reps in your first set, bodyweight sessions only.'}`:'No usable sets recorded.';
- let a=pts;if(kind==='rel')a=pts.map(p=>{const b=bodyAt(p.t);return b&&{y:p.y/b*100}}).filter(Boolean);else if(kind==='pct')a=PCT.points(cur.e,pts).map(p=>({y:p.v}));
+ $('#meta').textContent=pts.length?`${pts.length} sessions, ${dstr(pts[0].t)} to ${dstr(pts.at(-1).t)}. ${load?'Estimated 1-rep max from your first set (Wathan formula).'+(v.rel?' Relative strength is that 1-rep max as a percentage of your bodyweight at the time.':'')+(v.pct?{gym:' Percentile compares it with male lifters of your age and bodyweight on the day (Strength Level standards).',gen:' Percentile is an estimate against all males of your age and bodyweight on the day.',both:' Percentile is shown as [lifters/general], the second an estimate against all males; the graph line uses lifters.'}[pctMode()]:''):'Reps in your first set, bodyweight sessions only.'}`:'No usable sets recorded.';
+ let a=pts;if(kind==='rel')a=pts.map(p=>{const b=bodyAt(p.t);return b&&{y:p.y/b*100}}).filter(Boolean);else if(kind==='pct')a=PCT.points(cur.e,pts).map(p=>({y:p.sc.pct}));
  const mo=monthly(pts,load,u);
  if(!a.length){$('#stats').innerHTML=mo;return}
- const f=kind==='rel'?n=>n.toFixed(2)+'%':kind==='pct'?n=>n.toFixed(2)+' pctl':n=>n.toFixed(load?2:0)+' '+u,fc=kind==='pct'?n=>n.toFixed(2)+' pp':f,b=Math.max(...a.map(p=>p.y)),ch=a.at(-1).y-a[0].y;
- $('#stats').innerHTML=`<div><b>${f(b)}</b><span>Best</span></div><div><b>${ch>=0?'+':''}${fc(ch)}</b><span>Since first session</span></div>`+mo;
+ const mode=pctMode(),f=kind==='rel'?n=>n.toFixed(2)+'%':kind==='pct'?n=>PCT.label(n)+(mode==='both'?'':' pctl'):n=>n.toFixed(load?2:0)+' '+u,b=Math.max(...a.map(p=>p.y)),sign=n=>(n>=0?'+':'')+n.toFixed(2),
+  ch=a.at(-1).y-a[0].y,gen=kind==='pct'?window.BenchCalc.general(a.at(-1).y)-window.BenchCalc.general(a[0].y):0,
+  change=kind!=='pct'?(ch>=0?'+':'')+f(ch):mode==='both'?`[${sign(ch)}/${sign(gen)}] pp`:sign(mode==='gen'?gen:ch)+' pp';
+ $('#stats').innerHTML=`<div><b>${f(b)}</b><span>Best</span></div><div><b>${change}</b><span>Since first session</span></div>`+mo;
 }
 function reg(a){const n=a.length,sx=a.reduce((s,p)=>s+p[0],0),sy=a.reduce((s,p)=>s+p[1],0),sxy=a.reduce((s,p)=>s+p[0]*p[1],0),sxx=a.reduce((s,p)=>s+p[0]*p[0],0),m=(n*sxy-sx*sy)/(n*sxx-sx*sx||1);return{m,b:(sy-m*sx)/n}}
 function forecast(pts){const L=pts.at(-1).t,xy=a=>a.map(p=>[p.t-L,p.y]),yr=pts.filter(p=>p.t>L-365),rc=pts.filter(p=>p.t>L-90),a=reg(xy(yr.length>=3?yr:pts)),b=rc.length>=3?reg(xy(rc)):a,base=Math.max(a.m,0);return{m:base+.5*Math.max(0,b.m-base),level:a.b}}

@@ -1,23 +1,17 @@
 'use strict';
 
+const { createArchive, readEntries, pointerOf, merge, iso, cellValue } = require('./archive.cjs');
+
 const WORKBOOK_KEY = 'data/WKO_Consistent.xlsx';
 const BACKUP_PREFIX = 'data/backups/';
 const DRAFT_KEY = 'data/session_draft.json';
+const CACHE_KEY = 'system/workout-cache.json';
+const CACHE_VERSION = 1;
 
 function badRequest(message) {
   const error = new Error(message);
   error.status = 400;
   return error;
-}
-
-function iso(value) {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10);
-  if (typeof value === 'string' && /^\d{4}-\d\d-\d\d/.test(value)) return value.slice(0, 10);
-  return null;
-}
-
-function cellValue(value) {
-  return value && typeof value === 'object' && 'result' in value ? value.result : value;
 }
 
 function columnLetter(column) {
@@ -61,6 +55,7 @@ function validateRows(rows) {
 function createWorkbookService({ storage, ExcelJS }) {
   let dataCache = null;
   let writeQueue = Promise.resolve();
+  const archive = createArchive({ storage, ExcelJS });
 
   function serializeWrite(operation) {
     const result = writeQueue.then(operation);
@@ -74,33 +69,36 @@ function createWorkbookService({ storage, ExcelJS }) {
     return workbook;
   }
 
-  async function readRows(data) {
-    const workbook = await loadWorkbook(data);
-    const sheet = workbook.worksheets[0];
-    if (!sheet) throw new Error('The workbook has no worksheets');
-    const out = [];
-    sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-      if (rowNumber < 2) return;
-      const date = iso(cellValue(row.getCell(1).value));
-      const exercise = cellValue(row.getCell(4).value);
-      if (!date || exercise == null) return;
-      const reps = [];
-      for (let col = 6; col <= row.cellCount; col++) {
-        const value = cellValue(row.getCell(col).value);
-        if (value != null) reps.push(value);
-      }
-      out.push([
-        date,
-        cellValue(row.getCell(2).value),
-        exercise,
-        cellValue(row.getCell(5).value) || 0,
-        reps,
-      ]);
-    });
-    return out;
+  const cacheHeader = etag => `${CACHE_VERSION} ${etag}\n`;
+
+  async function readCache(etag) {
+    try {
+      const data = await storage.read(CACHE_KEY);
+      const header = Buffer.from(cacheHeader(etag));
+      return data && data.subarray(0, header.length).equals(header) ? data.subarray(header.length) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function writeCache(etag, body) {
+    try {
+      await storage.write(CACHE_KEY, Buffer.concat([Buffer.from(cacheHeader(etag)), body]));
+    } catch (error) {
+      console.warn(`Could not save the workout cache: ${error.message}`);
+    }
   }
 
   async function readWorkout() {
+    const current = await storage.getMetadata?.(WORKBOOK_KEY);
+    if (current?.etag) {
+      if (dataCache?.etag === current.etag) return dataCache.body;
+      const body = await readCache(current.etag);
+      if (body) {
+        dataCache = { etag: current.etag, body };
+        return body;
+      }
+    }
     const entry = await storage.readWithMetadata(WORKBOOK_KEY);
     if (!entry) {
       const error = new Error('Workout workbook not found');
@@ -108,8 +106,12 @@ function createWorkbookService({ storage, ExcelJS }) {
       throw error;
     }
     if (!dataCache || dataCache.etag !== entry.etag) {
-      const body = Buffer.from(JSON.stringify(await readRows(entry.data)));
-      dataCache = { etag: entry.etag, body };
+      const workbook = await loadWorkbook(entry.data);
+      const sheet = workbook.worksheets[0];
+      if (!sheet) throw new Error('The workbook has no worksheets');
+      const rows = merge(readEntries(sheet), await archive.loadEntries(pointerOf(workbook)));
+      dataCache = { etag: entry.etag, body: Buffer.from(JSON.stringify(rows)) };
+      await writeCache(entry.etag, dataCache.body);
     }
     return dataCache.body;
   }
@@ -183,15 +185,21 @@ function createWorkbookService({ storage, ExcelJS }) {
           });
         }
 
+        const moved = await archive.settle(workbook, sheet, row => {
+          if (!byDay.has(row[0])) return row;
+          replaced.add(row[0]);
+          return null;
+        });
         if (sheet.autoFilter) sheet.autoFilter = `A1:${columnLetter(columns)}${sheet.rowCount}`;
         const output = Buffer.from(await workbook.xlsx.writeBuffer());
+        await archive.verify(output, moved.check);
         const backup = await saveBackup(current.data);
         const result = await storage.write(WORKBOOK_KEY, output, {
           ...(current.etag ? { onlyIfMatch: current.etag } : { onlyIfNew: true }),
         });
         if (!result.modified) continue;
         dataCache = null;
-        return { replaced: [...replaced].sort(), backup, days: byDay.size };
+        return { replaced: [...replaced].sort(), backup, days: byDay.size, archived: moved.archived, unarchived: moved.unarchived };
       }
       throw new Error('The workbook changed repeatedly while saving. Please retry.');
     });
@@ -220,17 +228,26 @@ function createWorkbookService({ storage, ExcelJS }) {
         const sheet = workbook.worksheets[0];
         let renamed = 0;
         const days = new Set();
+        const matches = (date, name) => name === from && !((min && (!date || date < min)) || (max && (!date || date > max)));
+        const count = date => {
+          renamed++;
+          days.add(date);
+        };
         sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
           if (rowNumber < 2) return;
           const date = iso(cellValue(row.getCell(1).value));
-          if (cellValue(row.getCell(4).value) !== from) return;
-          if ((min && (!date || date < min)) || (max && (!date || date > max))) return;
+          if (!matches(date, cellValue(row.getCell(4).value))) return;
           row.getCell(4).value = target;
-          renamed++;
-          days.add(date);
+          count(date);
         });
-        if (!renamed) throw badRequest(`No records are named "${from}"${min || max ? ' in that period' : ''}`);
+        for (const { row } of await archive.loadEntries(pointerOf(workbook))) {
+          if (matches(row[0], row[2])) count(row[0]);
+        }
+        if (!renamed) throw badRequest(`No records are named \"${from}\"${min || max ? ' in that period' : ''}`);
+        const moved = await archive.settle(workbook, sheet, row => matches(row[0], row[2]) ? [row[0], row[1], target, row[3], row[4]] : row);
+        if (sheet.autoFilter) sheet.autoFilter = `A1:${columnLetter(Math.max(sheet.columnCount, 1))}${sheet.rowCount}`;
         const output = Buffer.from(await workbook.xlsx.writeBuffer());
+        await archive.verify(output, moved.check);
         const backup = await saveBackup(current.data);
         const result = await storage.write(WORKBOOK_KEY, output, {
           ...(current.etag ? { onlyIfMatch: current.etag } : { onlyIfNew: true }),

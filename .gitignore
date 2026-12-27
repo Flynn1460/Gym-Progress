@@ -2,6 +2,7 @@
 body.json*
 work.json*
 dist/
+system/
 .netlify/
 .env
 *.key

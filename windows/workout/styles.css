@@ -28,7 +28,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-of
 .view{display:none}.view.on{display:block}
 #grid{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(170px,auto);gap:16px;max-width:1240px;margin:0 auto;padding:8px 28px 48px}
 .tile{grid-column:span 3;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:22px 24px;border-radius:28px;background:linear-gradient(160deg,var(--t1),var(--t2));border:1px solid #ffffff14}
-#dash{overflow-x:clip}#dash.view.on{animation:none}
+#dash,#calc{overflow-x:clip}#dash.view.on,#calc.view.on{animation:none}
 .tile.mo-idle .sp,.tile.mo-idle .sp svg,.tile.mo-idle .h{animation:none}
 .duo{gap:0;padding-top:14px;padding-bottom:14px}
 .duo>div{flex:1;display:flex;flex-direction:column;justify-content:center;gap:4px}
@@ -156,6 +156,7 @@ body.lx-undo-on .sbar{top:calc(66px + env(safe-area-inset-top,0px))}
 .xname.static{cursor:default}
 
 #list button[data-e]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#list .lhead{margin:12px 14px 4px}
 .holding{opacity:.6}
 .xtitle{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px}
 .xtitle .xname{flex:0 1 auto}
@@ -289,6 +290,7 @@ body.lock{overflow:hidden}
  #prog.on{display:flex;flex-direction:column;gap:12px;height:auto;padding:0 14px 20px}
  #list{flex:none;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:8px;overflow-x:auto;overflow-y:hidden;padding:10px 12px;border-radius:22px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
  #list::-webkit-scrollbar{display:none}
+ #list .lhead{grid-row:span 2;align-self:center;margin:0 6px}
  #list button{width:auto;gap:10px;white-space:nowrap;padding:10px 14px;border-radius:99px;background:#ffffff0f}
  .stage{padding:16px;border-radius:22px}
  .head{flex-direction:column;gap:12px}

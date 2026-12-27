@@ -68,7 +68,8 @@ const okDraft=d=>d&&typeof d==='object'&&STYPES.hasOwnProperty(d.type)&&/^\d{4}-
 const done=x=>x.ss.some(s=>s.r>0);
 const rhint=()=>{const g=refSet(SES.ex[SHEET.ei],SHEET.si);return g?`Last time: ${g.r}`+(SHEET.touched?'':'. Drag the slider or tap the number to log this set.'):(SHEET.touched?'':'Drag the slider or tap the number to log this set.')};
 function persistLocal(dirty){try{if(SES||dirty)localStorage.setItem(LS_KEY,JSON.stringify({d:SES,dirty}));else localStorage.removeItem(LS_KEY)}catch(e){}}
-function touch(){SES.updatedAt=Date.now();sesDirty=true;persistLocal(true);schedulePush()}
+let draftEdits=0,draftReady=false;
+function touch(){draftEdits++;SES.updatedAt=Date.now();sesDirty=true;persistLocal(true);schedulePush()}
 function schedulePush(){clearTimeout(pushT);pushT=setTimeout(push,450)}
 async function push(){
  if(pushing){pushAgain=true;return}
@@ -81,12 +82,17 @@ async function push(){
  }catch(e){}
  pushing=false;if(pushAgain){pushAgain=false;push()}
 }
-function clearDraft(){lxUndoClear();SES=null;sesDirty=true;persistLocal(true);clearTimeout(pushT);return push()}
+function clearDraft(){draftEdits++;lxUndoClear();SES=null;sesDirty=true;persistLocal(true);clearTimeout(pushT);return push()}
 async function loadDraft(){
  let L=null;try{L=JSON.parse(localStorage.getItem(LS_KEY)||'null')}catch(e){}
  if(L&&!(L.d===null||okDraft(L.d)))L=null;
+ if(L&&L.d){SES=L.d;sesDirty=!!L.dirty;draftReady=true;seedNotes()}
+ const edits=draftEdits;
  let S=null,reached=true;
  try{S=await API('/api/session');if(S&&!okDraft(S))S=null}catch(e){reached=false}
+ draftReady=true;
+ if(draftEdits!==edits)return;
+ if(SHEET&&reached&&!(L&&L.dirty)&&JSON.stringify(S)!==JSON.stringify(SES))closeSheet();
  if(!reached){SES=L&&L.d||null;sesDirty=!!(L&&L.dirty);seedNotes();return}
  if(L&&L.dirty&&(L.d===null||!S||L.d.updatedAt>=S.updatedAt)){SES=L.d;sesDirty=true;schedulePush()}
  else{SES=S;sesDirty=false;persistLocal(false)}
@@ -132,7 +138,7 @@ let sesLater=0;
 const renderSesSoon=()=>{clearTimeout(sesLater);sesLater=setTimeout(renderSes,150)};
 function paintSes(){
  const root=$('#sesRoot');
- if(!rows){root.innerHTML='<p class="sub shim">Loading your history...</p>';return}
+ if(!rows||(!SES&&!draftReady)){root.innerHTML='<p class="sub shim">Loading your history...</p>';return}
  if(SES&&(!SES.ex.length||openEx>=SES.ex.length))openEx=0;
  root.innerHTML=SES?sesActive():sesPicker();
 }
@@ -292,7 +298,7 @@ async function saveSes(){
   const res=await API('/api/append',{rows:out});
   await clearDraft();
   try{await load()}catch(e){}
-  sesNote=`<div class="note ok">${type} session for ${dmy(dd)} added to the workbook. The previous version is saved in backups.</div>`+(res.replaced.length?`<div class="note warn">Replaced the record that was already there for ${dmy(dd)}.</div>`:'');
+  sesNote=`<div class="note ok">${type} session for ${dmy(dd)} added to the workbook. The previous version is saved in backups.</div>`+(res.unarchived?.length?`<div class="note ok">Back from the archive: ${res.unarchived.map(esc).join(', ')}.</div>`:'')+(res.replaced.length?`<div class="note warn">Replaced the record that was already there for ${dmy(dd)}.</div>`:'');
   sesBusy=false;closeSheet();scrollTo(0,0);success();confetti();toast(type+' session saved');
  }catch(e){
   sesBusy=false;

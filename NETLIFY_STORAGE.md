@@ -4,7 +4,7 @@
 
 The local Node server uses the filesystem storage adapter rooted at the project directory. It continues reading and writing `data/` and the existing root-level sync files without contacting Netlify.
 
-The production Netlify Function uses the site-wide Blobs store named `gym-progress-data` with strong consistency. Its keys preserve file paths, including `data/WKO_Consistent.xlsx`, `data/notes.json`, `data/todos.json`, and `data/backups/...`. The existing root-level sync files use `body.json` and `work.json` keys. Excel workbooks remain binary buffers.
+The production Netlify Function uses the site-wide Blobs store named `gym-progress-data` with strong consistency. Its keys preserve file paths, including `data/WKO_Consistent.xlsx`, `data/notes.json`, `data/todos.json`, and `data/backups/...`. The existing root-level sync files use `body.json` and `work.json` keys. Excel workbooks remain binary buffers. Archived exercises are under `data/archive/`, which must be moved or copied together with the main workbook. `system/workout-cache.json` is a rebuildable copy of the parsed rows.
 
 Deploy previews and branch deploys use the separate `gym-progress-data-preview` store. They cannot write to the production store. The build publishes only the app shell and static assets; it does not copy local data files into the published directory. New deployments therefore do not replace stored production files.
 

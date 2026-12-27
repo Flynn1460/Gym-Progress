@@ -81,3 +81,14 @@ test('pages that are not standards tables are refused', () => {
   assert.throws(() => B.parseStrengthLevelStandards(page('X', [[50, 1, 2, 3, 4, 5]]), URL_BENCH), /enough/);
   assert.throws(() => B.parseStrengthLevelStandards(page('X', []), 'https://example.com/strength-standards/x/kg'));
 });
+
+test('general population percentiles follow the lifter percentile and never fall below it', () => {
+  assert.strictEqual(B.general(0), 0);
+  assert.strictEqual(B.general(100), 100);
+  assert.ok(Math.abs(B.general(50) - 80.82) < 0.01);
+  assert.ok(Math.abs(B.general(90) - 97.18) < 0.01);
+  for (let p = 1, last = 0; p < 100; p++) {
+    assert.ok(B.general(p) >= p && B.general(p) > last);
+    last = B.general(p);
+  }
+});

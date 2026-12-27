@@ -22,6 +22,21 @@ Read this before adding or changing anything. New features should look, move and
 - The back arrow is pinned top left above everything. In the workout app it goes to Home, never to the previous tab.
 - A day opened from the gym calendar has its own "Calendar" button back to the months, as the back arrow is hidden there.
 
+## To-do and projects
+
+- The to-do window is two panes: To-do, then Projects. Side by side on desktop, stacked on phones.
+- Projects live in the to-do records with `pj:1`, so they sync with no server change. An older one-off task with subtasks counts as a project.
+- Projects have a description and subtasks, and never repeat. To-dos repeat and have neither. A repeating task that already had subtasks can still tick and remove them, but not add more.
+- Subtasks are a name and a tick, with no date of their own. There are no checklists: old checklist items are folded into subtasks (`fold()`).
+- A project's date is always a deadline and it always goes overdue, so it has no Deadline or Overdue toggle. Its Upcoming view lists projects due later.
+- A to-do's Overdue toggle (`carry`) is on by default. Off, it shows as missed after its date.
+- Old to-do notes stay in the data and are not shown. A project made from such a task uses them as its description.
+- Repeat days show only for Daily, Every weekday and Weekly. Daily starts with every day, and `rep.on` holds the days if some are off. One day left makes it Weekly. Weekly starts on Monday and has exactly one day, so picking another replaces it. An older weekly task with several days opens as Daily on those days.
+- Days of the week run Monday to Sunday.
+- Repeats have no interval and no end date.
+- Monthly has a day of month box (default 1). Yearly has mm / dd boxes (default 01 / 01). The due date is kept on the next matching date, and a day past the end of a month uses its last day.
+- Home's tasks card splits into Today's tasks and Projects only while a project is open.
+
 ## Colour
 
 | Use | Value |
@@ -74,6 +89,7 @@ Subtle and springy, never changing the visual identity.
 - Easing: `--e-out` cubic-bezier(.2,.8,.2,1) (also `MO_EASE`), `--e-spring` cubic-bezier(.3,1.4,.5,1).
 - Screen entry: `rise()` (240ms, 12px up, 25ms stagger). Add a new window to `MO_VIEW`.
 - Dashboard tiles enter only when scrolled into view (`tileShow()`): they glide in from their side of the grid, centre and full-width ones from below or above, 63ms apart. The glide replays after a tile has fully left the screen. Its numbers and fills (`tileFill()`) play once per visit, so put new ones there.
+- The Percentile tab's panes enter and replay like dashboard tiles (`calcEnter()`), and `PCT.fill()` plays their bars, track, figures and curve once per visit.
 - Graph lines fall with their points (`fallLines()`), starting at once with no delay. `fallLines()` moves the points itself, so each animated circle needs `data-l` set to the index of its line. Dots can be turned off per device (`liftlog.dots.v1`, never synced); give new dots the `sd` or `pd` class.
 - Animate `transform`, `translate`, `scale` or `opacity`; avoid `backdrop-filter`, large blurs and animated `clip-path`.
 - Never hold an animation back behind a fixed delay; only stagger. No blur filters in animations.
@@ -108,12 +124,26 @@ Subtle and springy, never changing the visual identity.
 - Show removal as a value such as 0 rather than deleting the key. A device on older code sends an empty value for settings it does not know.
 - Things tied to an exercise name (link, note, machine weight) must move when the exercise is renamed.
 
+## Archive
+
+- An exercise not done for 183 days before the latest logged workout moves out of the main workbook on the next save or rename, and moves back when it is done again. Both live in `src/archive.cjs`.
+- Each archive is a new file in `data/archive/` (workbook plus its values as JSON). The main workbook names the one that belongs to it in its keywords property, so one write switches both, and backups and restores stay matched.
+- Never edit or delete archive files. Older backups still point to them.
+- Archived rows are still sent to the app (marked with a sixth value), so totals, graphs and the calendar do not change.
+
+## Opening the app
+
+- The last workout data is kept in `liftlog.data.v1` on the device and shown at once, then refreshed. Nothing may wait for the server before the first screen.
+- Anything that reads `rows` must cope with it not being there yet.
+
 ## Strength figures
 
 - 1-rep max uses the Wathan formula, `e1rm()`.
 - Use `e1x(name, weight, reps)` for anything shown as a 1-rep max: it adds the base machine weight, calculates, then takes it off.
 - Sets, progress and saved data keep the weight that was entered.
 - Percentiles use the entered weight only, without the machine.
+- A percentile is compared with lifters, everyone, or both (`liftlog.pctmode.v1`, this device only, never synced). Show one with `PCT.label()` so all three work; both reads [lifters/general]th. Levels such as Novice always come from the lifter figure.
+- General = 0.25 x lifter percentile + 0.75 x the normal curve at (lifter z-score + 1.35), in `general()` in `percentile-model.js`. It is an estimate: about 1 in 4 men lift weights, and a man who does not is taken to be about 65% as strong as the middle lifter.
 
 ## Shortcuts
 
