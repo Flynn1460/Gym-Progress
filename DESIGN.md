@@ -25,26 +25,38 @@ Read this before adding or changing anything. New features should look, move and
 ## To-do and projects
 
 - The to-do window is two panes: To-do, then Projects. Side by side on desktop, stacked on phones.
-- Projects live in the to-do records with `pj:1`, so they sync with no server change. An older one-off task with subtasks counts as a project.
-- Projects have a description and subtasks, and never repeat. To-dos repeat and have neither. A repeating task that already had subtasks can still tick and remove them, but not add more.
-- Subtasks are a name and a tick, with no date of their own. There are no checklists: old checklist items are folded into subtasks (`fold()`).
-- A project's date is always a deadline and it always goes overdue, so it has no Deadline or Overdue toggle. Its Upcoming view lists projects due later.
-- A to-do's Overdue toggle (`carry`) is on by default. Off, it shows as missed after its date.
+- Projects live in the to-do records with `pj:1`, so they sync with no server change. An older one-off task with subtasks or a checklist counts as a project.
+- Projects have a description, subtasks and a checklist, and never repeat. To-dos repeat and have none of those. A repeating task that already had a checklist or subtasks can still tick and remove them, but not add more.
 - Old to-do notes stay in the data and are not shown. A project made from such a task uses them as its description.
-- Repeat days show only for Daily, Every weekday and Weekly. Daily starts with every day, and `rep.on` holds the days if some are off. One day left makes it Weekly. Weekly starts on Monday and has exactly one day, so picking another replaces it. An older weekly task with several days opens as Daily on those days.
-- Days of the week run Monday to Sunday.
-- Repeats have no interval and no end date.
-- Monthly has a day of month box (default 1). Yearly has mm / dd boxes (default 01 / 01). The due date is kept on the next matching date, and a day past the end of a month uses its last day.
+- Repeat days show only for Daily, Every weekday and Weekly. Daily starts with every day, and `rep.on` holds the days if some are off. One day left makes it Weekly. Weekly starts on Monday.
 - Home's tasks card splits into Today's tasks and Projects only while a project is open.
+- To-do views are Today, Upcoming and Done. Projects are Current (every open one) and Done. Every open task must show somewhere: undated ones under Upcoming, missed ones under Done.
+- Home widgets never scroll. A list in one takes `.hp-fit`, and `fitHome()` hides what does not fit behind "+N more".
+- Tapping a task on Home opens To-do. Tasks are only edited there.
+- Tapping the tab, view or range that is already open does nothing. Add new single-choice pickers to the list in `main.js`.
+
+## Notes commands and undo
+
+- `#flag` and `#undo` work with `#` as well as the chosen start character. `#flag LIST DATE MINUTES` changes a work tracker day; the date defaults to today. On a day not yet logged it waits in the record's `f` and is applied by Finish.
+- `#undo` reverses the last action (up to 25, for a day, on this device). Anything saved through `keep()` is tracked. A change saved another way needs `undoPush()`.
+- `#h1`, `#h2` and `#h3` turn the line into a heading. `#table` also works inside a vertical divider.
+- On All notes, holding Alt numbers the 9 last opened notes, and Alt+number opens one.
+- `timer "MM/DD"` (optionally with HH:MM, midnight if not) counts down as `DDd HHh`; `-seccount` adds `MMm SSs`.
+- Tab and Shift+Tab move a list line in or out (`data-i`, up to 5).
 
 ## Colour
+
+The values below are the Emerald scheme. Graphite, Ruby, Sapphire and Sunset override the same variables at the end of `windows/workout/styles.css` (`liftlog.scheme.v1`, this device only). Every scheme block sits at the top of that file, and every other theme colour derives from `--mint` with `var()`, `color-mix()` or `oklch(from var(--mint) …)`. Never write a theme colour as a hex code. Gains stay `--up` and losses `--coral` in every scheme. Data series keep their own colours.
+
+Each settings section is a fold (`details.sf`).
 
 | Use | Value |
 | --- | --- |
 | Page background | `--bg` #0c1812 with soft purple glows |
 | Surfaces | gradient `--t1` #173426 to `--t2` #10241a, 1px #ffffff14 border |
 | Text, muted text | `--ink` #f3f6f2, `--mute` #91a997 |
-| Positive, selected | `--mint` #58e0b0 |
+| Selected, accent | `--mint` #58e0b0 |
+| Gain, success | `--up` #58e0b0 in every scheme |
 | Links and focus | `--sky` #66cdb1 |
 | Primary button | `--amber` #cde58a |
 | Negative | `--coral` #e98e73 |
@@ -89,7 +101,6 @@ Subtle and springy, never changing the visual identity.
 - Easing: `--e-out` cubic-bezier(.2,.8,.2,1) (also `MO_EASE`), `--e-spring` cubic-bezier(.3,1.4,.5,1).
 - Screen entry: `rise()` (240ms, 12px up, 25ms stagger). Add a new window to `MO_VIEW`.
 - Dashboard tiles enter only when scrolled into view (`tileShow()`): they glide in from their side of the grid, centre and full-width ones from below or above, 63ms apart. The glide replays after a tile has fully left the screen. Its numbers and fills (`tileFill()`) play once per visit, so put new ones there.
-- The Percentile tab's panes enter and replay like dashboard tiles (`calcEnter()`), and `PCT.fill()` plays their bars, track, figures and curve once per visit.
 - Graph lines fall with their points (`fallLines()`), starting at once with no delay. `fallLines()` moves the points itself, so each animated circle needs `data-l` set to the index of its line. Dots can be turned off per device (`liftlog.dots.v1`, never synced); give new dots the `sd` or `pd` class.
 - Animate `transform`, `translate`, `scale` or `opacity`; avoid `backdrop-filter`, large blurs and animated `clip-path`.
 - Never hold an animation back behind a fixed delay; only stagger. No blur filters in animations.

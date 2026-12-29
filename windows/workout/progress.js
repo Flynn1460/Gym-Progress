@@ -12,12 +12,16 @@ $('#list').innerHTML='<button data-body><span>📌 Weight & height</span></butto
 $('#baseBtn').onclick=()=>{if(cur)PCT.base(cur.e)};
 $('#list').onclick=ev=>{const b=ev.target.closest('button');if(b)b.dataset.body!==undefined?showBody():pick(b.dataset.e)};
 function paintTitle(e){const n=noteFor(e);$('#exname').innerHTML=esc(e)+(n?` <span class="xnote">${esc(n)}</span>`:'')}
+const ORDER_KEY='liftlog.order.v1',orders=()=>{try{return JSON.parse(localStorage.getItem(ORDER_KEY))||{}}catch(_){return{}}},orderFor=e=>orders()[e]||0;
+function setOrder(e,n){const o=orders();if(n)o[e]=n;else delete o[e];try{localStorage.setItem(ORDER_KEY,JSON.stringify(o))}catch(_){}}
+function orderMap(e){const sessions=new Map,out=new Map;for(const r of rows){if(!r.r.length)continue;const k=r.d+'|'+r.t;let s=sessions.get(k);if(!s)sessions.set(k,s=[]);if(!s.includes(r.e))s.push(r.e)}for(const[k,s]of sessions){const i=s.indexOf(e);if(i>=0)out.set(k,i+1)}return out}
+$('#chart').addEventListener('contextmenu',ev=>{if(!cur)return;const b=$$('#list button[data-e]').find(x=>x.dataset.e===cur.e);if(b){ev.preventDefault();window.PCT?.menu(b,ev)}});
 function pick(e){
- const seenDay=new Set(),rs=rows.filter(r=>r.e==e&&r.r.length&&!seenDay.has(r.d)&&seenDay.add(r.d)),load=rs.filter(r=>r.w>0).length*2>=rs.length;
+ const want=orderFor(e),at=want?orderMap(e):null,some=want&&[...at.values()].includes(want),seenDay=new Set(),rs=rows.filter(r=>r.e==e&&r.r.length&&(!some||at.get(r.d+'|'+r.t)===want)&&!seenDay.has(r.d)&&seenDay.add(r.d)),load=rs.filter(r=>r.w>0).length*2>=rs.length;
  const pts=rs.filter(r=>load?r.w>0:r.w>=0).map(r=>({t:r.d,w:r.w,r:r.r[0],y:+(load?e1x(e,r.w,r.r[0]):r.r[0]).toFixed(2),py:+(load?e1rm(r.w,r.r[0]):r.r[0]).toFixed(2)}));
  bodyOn=false;$('.predict').style.display='';$('#strength').hidden=!load;cur={e,pts,load,proj:null};const u=load?'kg':'reps';
  $$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.e==e));
- syncStrength();paintTitle(e);$('#unit').textContent=u;$('#baseBtn').hidden=!load||!baseFor(e);$('#baseBtn').textContent=baseLabel(e);$('#goal').value='';$('#out').textContent='';
+ syncStrength();paintTitle(e);if(some)$('#exname').insertAdjacentHTML('beforeend',` <span class="xnote">Order ${want} only</span>`);$('#unit').textContent=u;$('#baseBtn').hidden=!load||!baseFor(e);$('#baseBtn').textContent=baseLabel(e);$('#goal').value='';$('#out').textContent='';
  paintHead();paintGap(e); // the warning takes room, so it goes in before the chart is sized
  draw('all');
 }

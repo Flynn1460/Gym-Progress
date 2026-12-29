@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script>try{const n=localStorage.getItem("liftlog.scheme.v1");if(n)document.documentElement.dataset.scheme=n}catch(e){}</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Lift log · Sign in</title>
   <style>
-    :root{color-scheme:dark;--bg:#0d1020;--panel:#1e2342;--ink:#f3f4fb;--mute:#a5abc9;--coral:#ff7a6b;--amber:#ffc65c;--sky:#6db6ff}
+    /*THEME*/:root{color-scheme:dark;--panel:var(--t1)}
     *{box-sizing:border-box}
-    body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;background:radial-gradient(900px 520px at 75% -8%,#2b2f66,transparent 62%),var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
-    main{width:min(100%,420px);padding:32px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(160deg,var(--panel),#151930);box-shadow:0 24px 80px #0005}
+    body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;background:radial-gradient(900px 520px at 75% -8%,oklch(from var(--mint) 0.334 calc(c * 0.69) h),transparent 62%),var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+    main{width:min(100%,420px);padding:32px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(160deg,var(--panel),oklch(from var(--mint) 0.222 calc(c * 0.33) h));box-shadow:0 24px 80px #0005}
     h1{margin:0 0 8px;font-size:28px;letter-spacing:-.03em}
     p{margin:0 0 24px;color:var(--mute)}
     label{display:block;margin-bottom:8px;font-size:14px;font-weight:600}
@@ -17,8 +17,8 @@
     input:focus-visible,button:focus-visible{outline:2px solid var(--sky);outline-offset:3px}
     .remember{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--mute);font-size:14px}
     .remember input{appearance:none;width:20px;height:20px;border:2px solid #ffffff55;border-radius:6px;cursor:pointer;background:#0000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23102a20' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E") no-repeat center/0;transition:background-size .3s cubic-bezier(.3,1.9,.4,1),background-color .2s}
-    .remember input:checked{background-color:#58e0b0;border-color:#58e0b0;background-size:15px}
-    button{width:100%;padding:13px;border:0;border-radius:13px;background:var(--amber);color:#1b1630;font:inherit;font-weight:700;cursor:pointer}
+    .remember input:checked{background-color:var(--mint);border-color:var(--mint);background-size:15px}
+    button{width:100%;padding:13px;border:0;border-radius:13px;background:var(--amber);color:oklch(from var(--mint) 0.221 calc(c * 0.36) h);font:inherit;font-weight:700;cursor:pointer}
     button:disabled{opacity:.6;cursor:wait}
     #message{min-height:24px;margin:14px 0 0;color:var(--coral);font-size:14px}
     .privacy{margin:18px 0 0;font-size:12px}

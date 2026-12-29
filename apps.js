@@ -1,5 +1,12 @@
 'use strict';
 
+try {
+  const scheme = localStorage.getItem('liftlog.scheme.v1');
+  if (scheme) document.documentElement.dataset.scheme = scheme;
+} catch (error) {
+  console.warn(error.message);
+}
+
 const appScripts = [
   '/app-shell.js',
   '/windows/todo/client.js',

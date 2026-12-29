@@ -9,15 +9,15 @@ function dashHtml(){
  const bm=Object.entries(mv).sort((a,b)=>b[1]-a[1])[0],f3=consistencyFrom(t0);
  const p3=attend(f3);
  const sessions=g=>`against your previous ${g.n} ${esc(g.type)} session${g.n===1?'':'s'}`;
- const gainCol=g=>g.gain<0?'var(--coral)':'var(--mint)';
+ const gainCol=g=>g.gain<0?'var(--coral)':'var(--up)';
  const gainBig=g=>g.gain==null?'<div class="big t">\u2013</div>':`<div class="big">${g.gain>0?'+':g.gain<0?'\u2212':''}<span data-n="${Math.abs(g.gain)}" data-d="2">${f2(Math.abs(g.gain))}</span><small>%</small></div>`;
  const mon=today-((new Date(today*864e5).getUTCDay()+6)%7),st=mon-364,sv=Object.values(setsDay).sort((a,b)=>a-b),q=[.25,.5,.75].map(p=>sv[Math.floor(p*(sv.length-1))]);
  let cells='';for(let d=st;d<=mon+6;d++){const s=setsDay[d]||0,l=!s?0:s<=q[0]?1:s<=q[1]?2:s<=q[2]?3:4;const k=(d-st)%7;cells+=`${k?'':`<div class="hw" style="--w:${(d-st)/7}">`}<i class="h l${l}"${d>today?' style="visibility:hidden"':''} title="${dstr(d)}${s?` · ${s} sets`:''}"></i>${k===6?'</div>':''}`}
- const ty={Push:'#58a67d',Pull:'#66cdb1',Mixed:'#92d3af',Legs:'#cde58a'},tc={};days.forEach(d=>tc[dayType[d]]=(tc[dayType[d]]||0)+1);
+ const ty={Push:'var(--push)',Pull:'var(--pull)',Mixed:'var(--mixed)',Legs:'var(--legs)'},tc={};days.forEach(d=>tc[dayType[d]]=(tc[dayType[d]]||0)+1);
  const types=Object.keys(ty).filter(t=>tc[t]);
  return[
   T('s6 r2 full hero','#fff','Total weight lifted',`<div class="sp"><svg viewBox="0 0 400 100" preserveAspectRatio="none"><path d="${sp}L400 100L0 100Z" class="spa"/><path d="${sp}" class="spl"/></svg></div>${N(Math.round(kg),'kg')}`,`About ${fmt(kg/6000)} African elephants`),
-  T('s6 full','var(--sky)','<span style="color:#ff7a6b">Days</span> / <span style="color:#58e0b0">sets</span> / <span style="color:#6db6ff">reps</span>',`<div class="big tri">${[days.length,sets,reps].map((n,k)=>`<span style="color:${['#ff7a6b','#58e0b0','#6db6ff'][k]}" data-n="${n}" data-d="0">${fNum(n)}</span>`).join('/')}</div>`,`Since ${dstr(t0)}. ${f2(sets/days.length)} sets per session, ${f2(reps/sets)} reps per set`),
+  T('s6 full','var(--sky)','<span style="color:#ff7a6b">Days</span> / <span style="color:var(--mint)">sets</span> / <span style="color:oklch(from var(--mint) 0.759 calc(c * 0.93) h)">reps</span>',`<div class="big tri">${[days.length,sets,reps].map((n,k)=>`<span style="color:${['#ff7a6b','var(--mint)','oklch(from var(--mint) 0.759 calc(c * 0.93) h)'][k]}" data-n="${n}" data-d="0">${fNum(n)}</span>`).join('/')}</div>`,`Since ${dstr(t0)}. ${f2(sets/days.length)} sets per session, ${f2(reps/sets)} reps per set`),
   T('',gainCol(lg),`Last session: ${esc(lg.type)}`,gainBig(lg),lg.gain==null?`No earlier ${esc(lg.type)} sessions to compare with yet`:`${dstr(lg.d)}, ${sessions(lg)}`),
   T('duo','var(--mint)','',otherGains().map(g=>`<div style="--c:${gainCol(g)}" title="${g.gain==null?`No earlier ${g.type} sessions to compare with yet`:`${dstr(g.d)}, ${sessions(g)}`}"><h3>${g.type}</h3>${gainBig(g)}</div>`).join('')),
   T('','var(--mint)','Consistency, last 3 months',ring(p3),`${f2(p3*6)} days a week on average`),

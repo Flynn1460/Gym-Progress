@@ -1,4 +1,4 @@
-const LS_KEY='liftlog.session.v1',STYPES={Push:'#58a67d',Pull:'#66cdb1',Legs:'#cde58a'};
+const LS_KEY='liftlog.session.v1',STYPES={Push:'var(--push)',Pull:'var(--pull)',Legs:'var(--legs)'};
 const pad2=n=>String(n).padStart(2,'0');
 const dmy=n=>{const d=new Date(n*864e5);return`${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth()+1)}/${pad2(d.getUTCFullYear()%100)}`};
 const todayISO=()=>{const t=new Date();return`${t.getFullYear()}-${pad2(t.getMonth()+1)}-${pad2(t.getDate())}`};
@@ -145,7 +145,7 @@ function paintSes(){
 function sesPicker(){
  const cards=Object.keys(STYPES).map(t=>{const p=lastOfType(t);
   return`<button class="pk" data-act="start" data-t="${t}" style="--c:${STYPES[t]}"><h3>${t}</h3><span class="meta">${p?`Last done ${dmy(p.d)} \u00b7 ${p.names.length} exercise${p.names.length>1?'s':''}`:'No sessions yet'}</span><span class="exs">${p?p.names.map(esc).join(' \u00b7 '):'You can add exercises once you start'}</span></button>`}).join('');
- return`<h2 class="sv-title">Start a session</h2><p class="sv-sub">Pick a day type. Weights start from the last time you did it.</p>${sesNote}<div class="pick">${cards}<button class="pk" data-act="body" style="--c:#92d3af"><h3>Measurements</h3><span class="meta">Log weight and height</span></button></div>`;
+ return`<h2 class="sv-title">Start a session</h2><p class="sv-sub">Pick a day type. Weights start from the last time you did it.</p>${sesNote}<div class="pick">${cards}<button class="pk" data-act="body" style="--c:var(--lilac)"><h3>Measurements</h3><span class="meta">Log weight and height</span></button></div>`;
 }
 function sesActive(){
  const n=SES.ex.filter(done).length;
@@ -295,9 +295,9 @@ async function saveSes(){
  sesBusy=true;$('#sheet').innerHTML=sheetHtml();
  const type=SES.type,dd=dn(SES.date);
  try{
-  const res=await API('/api/append',{rows:out});
+  const res=await API('/api/append',{rows:out}),draft=JSON.stringify(SES);
   await clearDraft();
-  try{await load()}catch(e){}
+  try{await load();undoPush(`Saved ${type} session for ${dmy(dd)}`,[{t:'book',backup:res.backup,sig:dataSig},{t:'draft',ses:draft}])}catch(e){}
   sesNote=`<div class="note ok">${type} session for ${dmy(dd)} added to the workbook. The previous version is saved in backups.</div>`+(res.unarchived?.length?`<div class="note ok">Back from the archive: ${res.unarchived.map(esc).join(', ')}.</div>`:'')+(res.replaced.length?`<div class="note warn">Replaced the record that was already there for ${dmy(dd)}.</div>`:'');
   sesBusy=false;closeSheet();scrollTo(0,0);success();confetti();toast(type+' session saved');
  }catch(e){

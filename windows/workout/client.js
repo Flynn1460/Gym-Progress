@@ -1,5 +1,5 @@
 'use strict';
-const COL={Push:'#58a67d',Pull:'#66cdb1',Mixed:'#92d3af',Legs:'#cde58a'};
+const COL={Push:'var(--push)',Pull:'var(--pull)',Mixed:'var(--mixed)',Legs:'var(--legs)'};
 const fSes=dateFormat({weekday:'short',day:'numeric',month:'short',year:'numeric'});
 let calScroll=0;
 const sameType=d=>{const t=dayType[d]||'Workout';return days.filter(x=>(dayType[x]||'Workout')===t)};
@@ -27,7 +27,7 @@ function dayInfo(d,dir=0){
  if(!cv.hidden)calScroll=dlg.scrollTop;
  const t=dayType[d]||'Workout',same=sameType(d),i=same.indexOf(d),prev=same[i-1],next=same[i+1],
   arrow=(k,to,path)=>`<button type="button" class="sd-arrow" data-nav="${k}"${to==null?' disabled':''} aria-label="${to==null?`No ${k<0?'earlier':'later'} ${t} session`:`${k<0?'Previous':'Next'} ${t} session, ${dstr(to)}`}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
- sd.innerHTML=`<div class="sd-top"><div class="sd-nav">${arrow(-1,prev,'M15 18l-6-6 6-6')}<div class="sd-ttl" aria-live="polite"><b>${fSes(d*864e5)}</b><div class="sd-sub"><span class="chip" style="--c:${COL[t]||'#58e0b0'}">${esc(t)}</span><span><span class="sd-tn">${t} </span>session ${i+1} of ${same.length}</span></div></div>${arrow(1,next,'M9 18l6-6-6-6')}</div></div><button type="button" class="npill sd-cal" data-cal><span aria-hidden="true">\u2039</span> Calendar</button><div id="sdb">${sessionHtml(d)}</div>`;
+ sd.innerHTML=`<div class="sd-top"><div class="sd-nav">${arrow(-1,prev,'M15 18l-6-6 6-6')}<div class="sd-ttl" aria-live="polite"><b>${fSes(d*864e5)}</b><div class="sd-sub"><span class="chip" style="--c:${COL[t]||'var(--mint)'}">${esc(t)}</span><span><span class="sd-tn">${t} </span>session ${i+1} of ${same.length}</span></div></div>${arrow(1,next,'M9 18l6-6-6-6')}</div></div><button type="button" class="npill sd-cal" data-cal><span aria-hidden="true">\u2039</span> Calendar</button><div id="sdb">${sessionHtml(d)}</div>`;
  sd.dataset.day=d;cv.hidden=true;sd.hidden=false;dlg.classList.add('sdv');dlg.scrollTop=0;
  if(dir)anim($('.sd-ttl'),[{opacity:.15},{opacity:1}],{duration:170,easing:'ease-out'});
  if(dir)anim($('#sdb'),[{opacity:0,transform:`translateX(${dir*22}px)`},{opacity:1,transform:'none'}],{duration:170,easing:'cubic-bezier(.2,.9,.3,1)'});
@@ -67,7 +67,7 @@ function openCal(){
  const now=new Date(today*864e5),first=new Date(days[0]*864e5);let y=now.getUTCFullYear(),m=now.getUTCMonth(),out='';
  while(y*12+m>=first.getUTCFullYear()*12+first.getUTCMonth()){
   const s=Date.UTC(y,m,1)/864e5,len=new Date(Date.UTC(y,m+1,0)).getUTCDate();let cells='MTWTFSS'.split('').map(c=>`<i>${c}</i>`).join('')+'<i></i>'.repeat((new Date(s*864e5).getUTCDay()+6)%7),n=0;
-  for(let k=0;k<len;k++){const d=s+k;if(dset.has(d)){n++;cells+=`<button data-day="${d}" style="background:${COL[dayType[d]]||'#58e0b0'}" aria-label="${dstr(d)}, ${dayType[d]}">${k+1}</button>`}else cells+=`<span>${k+1}</span>`}
+  for(let k=0;k<len;k++){const d=s+k;if(dset.has(d)){n++;cells+=`<button data-day="${d}" style="background:${COL[dayType[d]]||'var(--mint)'}" aria-label="${dstr(d)}, ${dayType[d]}">${k+1}</button>`}else cells+=`<span>${k+1}</span>`}
   out+=`<h3>${new Date(s*864e5).toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}: ${n} day${n===1?'':'s'}</h3><div class="mo">${cells}</div>`;
   if(--m<0){m=11;y--}
  }
@@ -124,10 +124,10 @@ function bodyChart(){
  const m=all.filter(p=>dn(p.id)>=cut);
  const a=dn(m[0].id),b=dn(m.at(-1).id),X=d=>50+(d-a)/(b-a||1)*(w-100);
  box.onpointermove=box.onpointerdown=null;
- box.innerHTML=`<svg width="${w}" height="${h}">${series(m.map(p=>[dn(p.id),p.w]),X,h,'#58e0b0','kg',4)}${series(m.map(p=>[dn(p.id),p.h]),X,h,'#cde58a','in',w-42)}<text x="50" y="${h-8}" class="ax">${dstr(a)}</text><text x="${w-50}" y="${h-8}" class="ax" text-anchor="end">${dstr(b)}</text></svg>`;
+ box.innerHTML=`<svg width="${w}" height="${h}">${series(m.map(p=>[dn(p.id),p.w]),X,h,'var(--mint)','kg',4)}${series(m.map(p=>[dn(p.id),p.h]),X,h,'oklch(from var(--mint) 0.884 calc(c * 0.86) h)','in',w-42)}<text x="50" y="${h-8}" class="ax">${dstr(a)}</text><text x="${w-50}" y="${h-8}" class="ax" text-anchor="end">${dstr(b)}</text></svg>`;
 }
 function showBody(){$('#baseBtn').hidden=true;bodyOn=true;cur=null;$('#gapbox').hidden=true;const c=meas().at(-1);$$('#list button').forEach(b=>b.classList.toggle('on',b.dataset.body!==undefined));
- $('#exname').textContent='Weight & height';$('#meta').innerHTML='<span style="color:#58e0b0">Weight (kg), left</span> and <span style="color:#cde58a">height (in), right</span>';
+ $('#exname').textContent='Weight & height';$('#meta').innerHTML='<span style="color:var(--mint)">Weight (kg), left</span> and <span style="color:oklch(from var(--mint) 0.884 calc(c * 0.86) h)">height (in), right</span>';
  $('#stats').innerHTML=`<div><b>${c.w.toFixed(2)} kg</b><span>Weight</span></div><div><b>${c.h.toFixed(2)} in</b><span>Height</span></div>`;$('.predict').style.display='none';$('#strength').hidden=true;draw()}
 // Strength graph toggles work independently; at least one visible graph stays on.
 $('#strength').onclick=e=>{
@@ -189,6 +189,7 @@ function xrOpen(o){
    const reselect=name=>{if(name&&rows.some(r=>r.e===name))pick(name)};
    reselect(o.part==='old'?sel:sel===o.name?to:sel);
    if(calDay)dayInfo(+calDay);
+   undoPush(`Renamed ${o.name} to ${to}`,[{t:'rename',backup:res.backup,sig:dataSig,from:o.name,to,note:movedNote,link:movedLink,base:movedBase}]);
    success();toast(`Renamed ${res.renamed} record${res.renamed===1?'':'s'} to ${to}`);
    lxUndoAdd(`Renamed ${o.name}`,async()=>{await API('/api/restore',{name:res.backup});if(movedNote){noteSave(o.name,movedNote);noteSave(to,'')}if(movedLink)window.PCT.move(to,o.name);if(movedBase){baseSave(o.name,movedBase);baseSave(to,0)}await load();reselect(sel);if(calDay&&!$('#sd')?.hidden)dayInfo(+$('#sd').dataset.day)});
   }catch(err){toast(err.message,true)}

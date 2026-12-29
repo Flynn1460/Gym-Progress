@@ -441,7 +441,8 @@ async function handleRequest(request, response) {
         reply(303, '', 'text/plain; charset=utf-8', { Location: '/' });
         details = 'authenticated login-page request';
       } else {
-        reply(200, await fs.promises.readFile(LOGIN_HTML), 'text/html; charset=utf-8');
+        const theme = (await fs.promises.readFile(STYLES_CSS, 'utf8')).split('\n').filter((line) => line.startsWith(':root')).join('\n');
+        reply(200, (await fs.promises.readFile(LOGIN_HTML, 'utf8')).replace('/*THEME*/', () => theme), 'text/html; charset=utf-8');
         details = 'login page';
       }
     } else if (isLoginPost) {

@@ -22,12 +22,6 @@
 <script src="/windows/workout/tabs.js"></script><script>
 fetch('/settings.json').then(r=>r.ok?r.json():null).then(s=>{
  if(!s)return;
- const r=document.documentElement.style,c=s.colors||{};
- if(c.background)r.setProperty('--bg',c.background);
- if(c.surface)r.setProperty('--t1',c.surface);
- if(c.text)r.setProperty('--ink',c.text);
- if(c.accent)r.setProperty('--mint',c.accent),r.setProperty('--sky',c.accent),r.setProperty('--lilac',c.accentSecondary||c.accent);
- if(c.warning)r.setProperty('--amber',c.warning);
  if(s.fonts?.primary)document.body.style.fontFamily=`"${s.fonts.primary}", "Segoe UI", system-ui, sans-serif`;
 }).catch(()=>{});
 </script>

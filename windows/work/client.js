@@ -1,12 +1,30 @@
 'use strict';
-const WK={w:{name:'Work complete',col:'#58e0b0'},t:{name:'TT/I',col:'#e98e73'}},WU=60;
+const WK={w:{name:'Work complete',col:'var(--mint)'},t:{name:'TT/I',col:'#e98e73'}},WU=60;
 const wMin=v=>Math.round(v*WU),wStore=m=>+(m/WU).toFixed(4);
 const wDHM=m=>{m=Math.max(0,Math.round(m));return`${Math.floor(m/1440)}d ${pad2(Math.floor(m%1440/60))}h ${pad2(m%60)}m`};
 const wHM=m=>{m=Math.max(0,Math.round(m));return`${pad2(Math.floor(m/60))}h ${pad2(m%60)}m`};
 const wTop=hi=>{const raw=Math.max(hi,1e-9)/4,p=10**Math.floor(Math.log10(raw));return 4*[1,2,2.5,3,5,10].find(k=>k*p>=raw)*p};
 let wSel='both',wView='day',wRange='1y';
 const wnf=new Intl.NumberFormat('en-GB',{maximumFractionDigits:2}),wnf1=new Intl.NumberFormat('en-GB',{maximumFractionDigits:1}),wf=v=>wnf.format(v),wa=v=>wnf1.format(v),fTick=dateFormat({day:'numeric',month:'short'});
-const wRows=()=>W.filter(e=>!e.x).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+const wRows=()=>W.filter(e=>!e.x&&(e.w!=null||e.t!=null)).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+const WFLAG={'tt/i':'t',tti:'t',workcomplete:'w'};
+const signed=m=>(m>0?'+':'\u2212')+Math.abs(m)+' min';
+function flagWork(k,id,min){
+ const old=W.find(e=>e.id===id),live=old&&!old.x?old:null,rec={...(live||{id,w:null,t:null}),u:Math.max(Date.now(),(old?.u||0)+1)},day=dstr(dn(id));
+ let msg;
+ if(rec[k]!=null){
+  const before=wMin(rec[k]),after=Math.max(0,before+min);rec[k]=wStore(after);
+  msg=`${WK[k].name} on ${day}: ${wHM(before)} \u2192 ${wHM(after)}${before+min<0?' (stopped at zero)':''}`;
+ }else{
+  const f={...rec.f},total=(f[k]||0)+min;
+  if(total)f[k]=total;else delete f[k];
+  if(Object.keys(f).length)rec.f=f;else{delete rec.f;if(rec.w==null&&rec.t==null)rec.x=1}
+  msg=total?`${WK[k].name} on ${day} is not logged yet. ${signed(total)} will apply when you log it.`:`The waiting flag for ${WK[k].name} on ${day} is cancelled.`;
+ }
+ undoName=`Flag ${WK[k].name} ${signed(min)} on ${day}`;
+ W=merge(W,[rec]);dirty=true;keep();if($('#work.on'))paintWork();
+ return msg;
+}
 function wData(range=wRange){
  const all=wRows();if(!all.length)return null;
  const latest=dn(all.at(-1).id),first=dn(all[0].id),nd=range==='1m'?30:range==='3m'?92:range==='1y'?365:Infinity,from=latest-nd+1;
@@ -87,11 +105,13 @@ function workEntry(){
  const saved=new Map(wRows().map(e=>[e.id,e])),iso=n=>new Date(n*864e5).toISOString().slice(0,10),fWd=dateFormat({weekday:'short'});
  let last=iso(dn(todayISO())-1);
  const split=v=>{if(v==null)return['',''];const m=wMin(v);return[String(Math.floor(m/60)),String(m%60)]};
+ const flags=new Map(W.filter(e=>!e.x&&e.f).map(e=>[e.id,e.f]));
+ const note=(k,id,v)=>{const f=flags.get(id)?.[k];return f&&v==null?`<span class="wfl">${WSIGN}<span>Finish ${f<0?'takes':'adds'} ${Math.abs(f)} min ${f<0?'off':'to'} this. Enter the figure as written.</span></span>`:''};
  const cell=(k,id,v)=>{
   const[h,m]=split(v),nm=`${WK[k].name}, ${dstr(dn(id))}`;
-  return`<span class="wc"><input class="fi" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${nm}, hours" data-k="${k}" data-p="h" value="${h}"><i>h</i><input class="fi" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="${nm}, minutes" data-k="${k}" data-p="m" value="${m}"><i>m</i></span>`;
+  return`<span class="wc"><input class="fi" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${nm}, hours" data-k="${k}" data-p="h" value="${h}"><i>h</i><input class="fi" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="${nm}, minutes" data-k="${k}" data-p="m" value="${m}"><i>m</i></span>${note(k,id,v)}`;
  };
- const row=id=>{const e=saved.get(id);return`<tr data-id="${id}"><th scope="row"><b>${dstr(dn(id))}</b><small>${fWd(dn(id)*864e5)}${e?' · saved':''}</small></th><td>${cell('w',id,e?.w)}</td><td>${cell('t',id,e?.t)}</td></tr>`};
+ const row=id=>{const e=saved.get(id);return`<tr data-id="${id}"><th scope="row"><b>${dstr(dn(id))}${note('w',id,e?.w)||note('t',id,e?.t)?WSIGN:''}</b><small>${fWd(dn(id)*864e5)}${e?' · saved':''}</small></th><td>${cell('w',id,e?.w)}</td><td>${cell('t',id,e?.t)}</td></tr>`};
  dlg.onclose=dlg.oninput=dlg.onchange=null;
  dlg.innerHTML=`<div class="wt"><div class="fl"><h3 class="g">Log work</h3><button type="button" class="btn alt" id="wcan">Cancel</button><button type="button" class="btn" id="wfin">Finish</button></div>
  <p class="sub">Press Enter to go to the day before. Empty boxes are skipped; clear a saved day to delete it.</p>
@@ -107,16 +127,20 @@ function workEntry(){
  root.querySelector('#wcan').onclick=()=>dlg.close();
  root.querySelector('#wfin').onclick=()=>{
   const now=Date.now(),upd=[],gone=[],mm=v=>v==null?null:wMin(v);
+  let applied=0;
   body.querySelectorAll('tr').forEach(tr=>{
    const id=tr.dataset.id,old=saved.get(id),val=k=>{const[h,m]=['h','m'].map(p=>tr.querySelector(`[data-k=${k}][data-p=${p}]`).value.trim());return h===''&&m===''?null:wStore((+h||0)*60+(+m||0))};
-   const w=val('w'),t=val('t');
-   if(old){if(w==null&&t==null)gone.push(old);else if(mm(w)!==mm(old.w)||mm(t)!==mm(old.t))upd.push({id,w,t,u:now})}
-   else if(w!=null||t!=null)upd.push({id,w,t,u:now});
+   const got={w:val('w'),t:val('t')},f={...W.find(e=>e.id===id&&!e.x)?.f};
+   let used=false;
+   for(const k of['w','t'])if(got[k]!=null&&f[k]){got[k]=wStore(Math.max(0,wMin(got[k])+f[k]));delete f[k];used=true;applied++}
+   const{w,t}=got,rec={id,w,t,u:now,...(Object.keys(f).length?{f}:{})};
+   if(old){if(w==null&&t==null&&!rec.f)gone.push(old);else if(used||mm(w)!==mm(old.w)||mm(t)!==mm(old.t))upd.push(rec)}
+   else if(w!=null||t!=null)upd.push(rec);
   });
   dlg.close();
   if(!upd.length&&!gone.length){toast('Nothing to save');return}
   W=merge(W,[...upd,...gone.map(o=>({...o,x:1,u:now}))]);dirty=true;keep();paintWork();success();
-  toast(`${upd.length+gone.length} day${upd.length+gone.length===1?'':'s'} saved`);
+  toast(`${upd.length+gone.length} day${upd.length+gone.length===1?'':'s'} saved${applied?', flag applied':''}`);
   if(gone.length)lxUndoAdd(`Deleted ${gone.length} day${gone.length===1?'':'s'} of work`,()=>{W=merge(W,gone.map(o=>({...o,u:Date.now()})));dirty=true;keep();paintWork()});
  };
  dlg.returnValue='';dlg.showModal();goto(body.firstElementChild);
@@ -149,7 +173,8 @@ function drawWorkHome(){
  wHomeRO=new ResizeObserver(draw);wHomeRO.observe(box);draw();
 }
 const wStale=()=>{const u=Math.max(0,...wRows().map(e=>e.u||0));if(!u)return false;const d=new Date(u);return dn(todayISO())-dn(`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`)>14};
-const WARN='<div class="wkwarn" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L1 21h22z"/><path d="M11 9h2v6h-2zM11 16.5h2v2h-2z" style="fill:#10241a"/></svg><span>14 days untracked</span></div>';
+const WSIGN='<svg class="wfi" viewBox="0 0 24 24" role="img" aria-label="Warning"><path d="M12 2L1 21h22z"/><path d="M11 9h2v6h-2zM11 16.5h2v2h-2z" style="fill:var(--t2)"/></svg>';
+const WARN='<div class="wkwarn" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L1 21h22z"/><path d="M11 9h2v6h-2zM11 16.5h2v2h-2z" style="fill:var(--t2)"/></svg><span>14 days untracked</span></div>';
 function workCard(){
  const V=wData('1y'),stat=k=>{const s=V.S[k];return`<div><span class="sub"><i class="wdot" style="background:${WK[k].col}"></i>${WK[k].name}</span><b style="color:${WK[k].col}">${wDHM(wMin(s.total))}</b><span class="sub">${wHM(wMin(s.avg))} a day</span></div>`};
  return`<section class="pane wkc" data-card="work"><div class="wkc-l"><h2><button data-go="work">Work</button></h2>${wStale()?WARN:''}${V?`<div class="wkh">${stat('w')}${stat('t')}</div>`:'<p class="sub">No entries yet. Open it to log the first one.</p>'}</div>${V?'<div id="whome"></div>':''}</section>`;

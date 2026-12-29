@@ -3,14 +3,14 @@
 const B = window.BenchCalc, AGE = window.PCT_AGE;
 const LS = 'liftlog.pct.v1', CACHE_VERSION = 1, MIN_AGE = 13, AGE_STEP = 1 / 12, MIN_BW = 47, MAX_BW = 80;
 const C = { abs: '#a3d96b', rel: '#5aa9ff', pct: '#d96cf2' };
-const BAND = ['#7f8a94', '#3987e5', '#199e70', '#c98500', '#d55181', '#9085e9'];
+const BAND = ['oklch(from var(--mint) 0.628 calc(c * 0.14) h)', '#3987e5', '#199e70', '#c98500', '#d55181', '#9085e9'];
 const NAMES = ['Untrained', ...B.CATS];
 const AGE_MODEL = B.AgeModel({ byAge: AGE.byAge, youthMultipliers: AGE.youthMultipliers });
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 :root{--abs:${C.abs};--relc:${C.rel};--pct:${C.pct}}
-#strength [data-view=abs].on{border-color:#a3d96b66;background:#a3d96b1f;color:var(--abs)}
-#strength [data-view=rel].on{border-color:#5aa9ff66;background:#5aa9ff1f;color:var(--relc)}
+#strength [data-view=abs].on{border-color:oklch(from var(--mint) 0.824 calc(c * 1.10) h / 0.40);background:oklch(from var(--mint) 0.824 calc(c * 1.10) h / 0.12);color:var(--abs)}
+#strength [data-view=rel].on{border-color:oklch(from var(--mint) 0.722 calc(c * 1.08) h / 0.40);background:oklch(from var(--mint) 0.722 calc(c * 1.08) h / 0.12);color:var(--relc)}
 #strength [data-view=pct].on{border-color:#d96cf266;background:#d96cf21f;color:var(--pct)}
 #list .pcb{font-style:normal;font-size:10px;font-weight:800;margin-right:7px;color:var(--pct)}#list .on .pcb{color:#4b1357}
 .tip .pr{display:block}.tip .pcw{display:block;margin-top:7px;padding-top:7px;border-top:1px solid #ffffff1a}
@@ -20,12 +20,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .pcs{margin:6px 0 2px;padding:8px 12px;border-radius:18px;background:#ffffff0d}.pcs .ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:15px}
 .pcs .pb{margin-top:2px;font-size:12px;color:var(--mute)}.pcs svg{display:block;width:100%;height:auto;margin-top:8px}.pcs .pcx{margin-top:4px;font-size:11px;color:var(--amber)}
 #pcdlg{margin:auto;width:min(480px,calc(100% - 20px));max-height:calc(90 * var(--dvh));padding:18px;border:1px solid #ffffff22;border-radius:24px;background:linear-gradient(160deg,var(--t1),var(--t2));color:var(--ink)}
-#pcdlg::backdrop{background:#05060fcc}#pcdlg form{display:grid;gap:10px}#pcdlg h3{font-size:19px;letter-spacing:-.02em}
+#pcdlg::backdrop{background:oklch(from var(--mint) 0.126 calc(c * 0.16) h / 0.80)}#pcdlg form{display:grid;gap:10px}#pcdlg h3{font-size:19px;letter-spacing:-.02em}
 #pcdlg label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
-#pcdlg .btn.good{background:linear-gradient(135deg,#52e38f,#25b866);color:#04210f}
+#pcdlg .btn.good{background:linear-gradient(135deg,var(--go1),var(--go2));color:var(--go-ink)}
 #pcdlg .btn.pk2{background:linear-gradient(135deg,#e58bf6,#c05be0);color:#2a0833}
 .pc-msg{min-height:22px;font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:flex-start;overflow-wrap:anywhere}
-.pc-msg.bad{color:var(--coral)}.pc-msg.ok{color:var(--mint);font-weight:600}
+.pc-msg.bad{color:var(--coral)}.pc-msg.ok{color:var(--up);font-weight:600}
 .pc-msg svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:pcck .45s .05s ease-out forwards}
 @keyframes pcck{to{stroke-dashoffset:0}}
 .pc-spin{flex:none;width:16px;height:16px;margin:2px;border:2px solid #ffffff33;border-top-color:var(--pct);border-radius:50%;animation:pcsp .8s linear infinite}
@@ -134,7 +134,7 @@ function miniChart(sc, W = 250, H = 118) {
   for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) { const X = sx(v); s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${m.t}" y2="${m.t + ih}" class="g2"/><text x="${X.toFixed(1)}" y="${H - 8}" text-anchor="middle">${num(v)}</text>`; }
   [0, 50, 100].forEach(p => { s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${sy(p)}" y2="${sy(p)}" class="g2"/><text x="${m.l - 5}" y="${sy(p) + 3}" text-anchor="end">${p.toFixed(2)}%</text>`; });
   s += `<path d="M${xs.map((x, i) => `${sx(x).toFixed(1)},${py(PG[i] * 100).toFixed(1)}`).join('L')}" fill="none" stroke="${C.pct}" stroke-width="2" stroke-linejoin="round"/>`;
-  thr.forEach((t, i) => { s += `<circle cx="${sx(t).toFixed(1)}" cy="${py(B.P[i] * 100).toFixed(1)}" r="2.6" class="sd" fill="${BAND[i + 1]}" stroke="#0c1812" stroke-width="1"/>`; });
+  thr.forEach((t, i) => { s += `<circle cx="${sx(t).toFixed(1)}" cy="${py(B.P[i] * 100).toFixed(1)}" r="2.6" class="sd" fill="${BAND[i + 1]}" style="stroke:var(--bg)" stroke-width="1"/>`; });
   const X = sx(sc.x), Y = py(sc.pct);
   s += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${m.t}" y2="${m.t + ih}" stroke="#fff" stroke-dasharray="4 3" opacity=".85"/><line x1="${m.l}" x2="${X.toFixed(1)}" y1="${Y.toFixed(1)}" y2="${Y.toFixed(1)}" stroke="#fff" stroke-dasharray="2 3" opacity=".5"/><circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="4.5" fill="#fff" stroke="${BAND[catIdx(thr, sc.x)]}" stroke-width="2.5"/>`;
   return s + '</svg>';
@@ -169,7 +169,7 @@ function menuOpen(btn, ev) {
   if (menu && menu.btn === btn) return;
   menuClose();
   const m = document.createElement('div'); m.className = 'xmenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', name + ' options');
-  m.innerHTML = `<button type="button" role="menuitem" data-m="name">Change name</button><button type="button" role="menuitem" data-m="pct">${linked(name) ? 'Percentile scoring \u2713' : 'Add percentile scoring'}</button><button type="button" role="menuitem" data-m="note">${noteFor(name) ? 'Edit note' : 'Add note'}</button>` + (isBW(name) ? '' : `<button type="button" role="menuitem" data-m="base">${baseFor(name) ? 'Edit machine weight' : 'Add machine weight'}</button>`);
+  m.innerHTML = `<button type="button" role="menuitem" data-m="name">Change name</button><button type="button" role="menuitem" data-m="order">Filter by order</button><button type="button" role="menuitem" data-m="pct">${linked(name) ? 'Percentile scoring \u2713' : 'Add percentile scoring'}</button><button type="button" role="menuitem" data-m="note">${noteFor(name) ? 'Edit note' : 'Add note'}</button>` + (isBW(name) ? '' : `<button type="button" role="menuitem" data-m="base">${baseFor(name) ? 'Edit machine weight' : 'Add machine weight'}</button>`);
   document.body.append(m);
   const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, atPoint = ev && (ev.clientX || ev.clientY);
   const x = atPoint ? ev.clientX : r.left, y = atPoint ? ev.clientY : r.bottom + 6;
@@ -182,6 +182,7 @@ function menuOpen(btn, ev) {
   m.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; menuClose();
     if (b.dataset.m === 'name') xrOpen({ name });
+    else if (b.dataset.m === 'order') orderDialog(name);
     else if (b.dataset.m === 'pct') linkDialog(name);
     else if (b.dataset.m === 'base') baseDialog(name);
     else noteDialog(name);
@@ -194,6 +195,19 @@ function openDialog(html) {
   const d = document.createElement('dialog'); d.id = 'pcdlg'; d.innerHTML = html; document.body.append(d);
   d.addEventListener('close', () => d.remove());
   return d;
+}
+function orderDialog(name) {
+  const all = [...orderMap(name).values()], count = new Map();
+  all.forEach(n => count.set(n, (count.get(n) || 0) + 1));
+  if (!all.length) return;
+  const best = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0], saved = orderFor(name);
+  const ord = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+  const option = (v, text) => `<option value="${v}"${v === (saved || best) ? ' selected' : ''}>${text}</option>`;
+  const d = openDialog(`<form method="dialog"><h3>Filter by order</h3><p class="sub">${esc(name)}: only plot workouts where it was done in this position. Most common: ${ord(best)}.</p>
+    <select class="fi" id="pcorder" aria-label="Position in workout">${option(0, 'All positions')}${[...count].sort((a, b) => a[0] - b[0]).map(([n, c]) => option(n, `${ord(n)} (${c} of ${all.length})${n === best ? ', recommended' : ''}`)).join('')}</select>
+    <div class="fl"><button class="btn" value="save">Apply</button><button class="btn alt" value="no">Cancel</button></div></form>`);
+  d.addEventListener('close', () => { if (d.returnValue !== 'save') return; setOrder(name, +d.querySelector('#pcorder').value); pick(name); });
+  d.showModal();
 }
 function noteDialog(name) {
   const d = openDialog(`<form method="dialog"><h3>Note</h3><p class="sub">${esc(name)}: a short line shown in blue beside the name, for example which machine you use. It is the same note as in a session.</p>
@@ -312,7 +326,7 @@ function calcShow() {
     const ageBox = (id, unit, label, attrs) => `<label class="pw-u"><input class="fi" id="pw-${id}" type="number" aria-label="${label}" ${attrs}><i>${unit}</i></label>`;
     const card = (cls, title, body) => `<section class="pane ${cls}"><h3>${title}</h3>${body}</section>`;
     root.innerHTML = card('pw5', 'Your lift', `<div class="pw-form"><div class="all pw-pick"><span class="pw-lb">Exercise</span><button type="button" class="fi pw-sel" id="pw-sel" aria-haspopup="listbox" aria-expanded="false" aria-controls="pw-menu"><b></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="pw-cust" id="pw-cust" hidden><input class="fi" id="pw-slug" placeholder="Name or Strength Level link" aria-label="Custom exercise name or Strength Level link" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go"><button type="button" class="btn alt" id="pw-back">List</button></div><div class="pw-menu" id="pw-menu" role="listbox" hidden></div></div>
-      <button class="btn" id="pw-go">Calculate</button><button class="btn alt" id="pw-re">Refresh online</button><p class="sub all" id="pw-msg" role="status"></p>
+      <button class="btn" id="pw-go">Calculate</button><p class="sub all" id="pw-msg" role="status"></p>
       <div class="pw-age" role="group" aria-label="Age"><span>Age</span><div>${ageBox('y', 'y', 'Age in years', `min="13" max="18" value="${Math.floor(mo / 12)}"`)}${ageBox('m', 'm', 'Extra months of age', `min="0" max="11" value="${mo % 12}"`)}</div></div>
       ${field('Bodyweight (kg)', 'bw', `type="number" min="47" max="80" step="0.01" value="${bw.toFixed(2)}"`)}${field('<span id="pw-ll">Lift (kg)</span>', 'w', 'type="number" min="0.5" step="0.5" value="60.00"')}
       ${field('Repetitions', 'r', 'type="number" min="1" max="30" value="1"')}<div class="all pw-quick" id="pw-quick" hidden></div></div>`)
@@ -322,10 +336,10 @@ function calcShow() {
       + card('pw6 pw-topc', 'Top 8 lifts by percentile', '<div id="pw-top"></div>');
     CW = {};
     root.oninput = root.onchange = e => { const t = e.target; if (e.type === 'change' && (t.id === 'pw-bw' || t.id === 'pw-w') && t.value) t.value = (+t.value).toFixed(2); if (t.id !== 'pw-slug') calcPaint(); };
-    $('#pw-go').onclick = () => calcLoad(false); $('#pw-re').onclick = () => calcLoad(true);
+    $('#pw-go').onclick = () => calcLoad(false);
     $('#pw-quick').onclick = e => { const b = e.target.closest('[data-q]'); if (b) quickFill(b.dataset.q); };
     pickSetup();
-    new ResizeObserver(() => { const box = $('#pw-chart'); if (+box.querySelector('svg')?.getAttribute('width') !== box.clientWidth) calcChart(); }).observe($('#pw-chart'));
+    new ResizeObserver(() => calcChart()).observe($('#pw-chart'));
     calcLoad(false);
   } else calcPaint();
   topPaint();
@@ -405,34 +419,7 @@ function topPaint() {
     : '<p class="sub">Add percentile scoring to an exercise in Progress to see it here.</p>';
   if (box.sig === html) return;
   box.sig = html; box.innerHTML = html;
-  if (motionOn('enter') && !box.closest('.mo-idle')) barsRise(box, 0);
-}
-const motion = (delay, duration) => ({ delay, duration, easing: MO_EASE, fill: 'backwards' });
-const rollIn = (el, delay) => { const text = el.textContent; ODO.play(el, text.replace(/\d/g, '0'), text, -delay); };
-function barsRise(box, delay) {
-  box.querySelectorAll('.pw-bars i').forEach((bar, i) => anim(bar, [{ translate: '0 calc(100% - 28px)' }, { translate: '0 0' }], motion(delay + i * 40, 980)));
-  box.querySelectorAll('.pw-bars b').forEach((el, i) => rollIn(el, delay + i * 40));
-}
-function chartDrop(delay) {
-  const svg = $('#pw-chart svg'), line = CW?.line;
-  if (!svg || !line) return;
-  svg.querySelectorAll('rect').forEach((band, i) => anim(band, [{ transform: 'scaleY(0)' }, { transform: 'none' }], motion(delay + i * 40, 980)));
-  if (!motionOn('graph')) return;
-  const at = k => delay + parseFloat(dropAt(k, line.length)) * 1000, x0 = line[0][0], span = line.at(-1)[0] - x0 || 1;
-  fallLines(svg, [{ el: svg.querySelector('.pw-line'), col: C.pct, base: 0, pts: line.map(([x, y], k) => [x, y, at(k)]) }]);
-  svg.querySelectorAll('circle,.pw-mark').forEach(dot => {
-    const share = Math.min(1, Math.max(0, ((dot.cx || dot.x1).baseVal.value - x0) / span));
-    anim(dot, [{ opacity: 0, translate: '0 -46px' }, { opacity: 1, translate: '0 0' }], motion(delay + share * 490, 525));
-  });
-}
-function fill(pane, delay) {
-  const d = delay + 100;
-  pane.querySelectorAll('#pw-res .big').forEach(el => rollIn(el, d));
-  pane.querySelectorAll('.pw-cat').forEach(el => anim(el, [{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], motion(d + 150, 320)));
-  pane.querySelectorAll('.pw-track').forEach(el => anim(el, [{ transform: 'scaleX(0)' }, { transform: 'none' }], motion(d, 1100)));
-  pane.querySelectorAll('.pw-row,.pw-t tr').forEach((el, i) => anim(el, [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], motion(d + Math.min(i, 12) * 30, 240)));
-  barsRise(pane, d);
-  if (pane.querySelector('#pw-chart')) chartDrop(d);
+  if (motionOn('enter')) box.querySelectorAll('.pw-bars i').forEach((bar, i) => anim(bar, [{ translate: '0 100%' }, { translate: '0 0' }], { duration: 600, delay: i * 40, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
 }
 function modeChanged() {
   flush();
@@ -493,7 +480,7 @@ function pickSetup() {
 }
 async function calcLoad(force) {
   const msg = $('#pw-msg'), typed = $('#pw-slug').value.trim(), mine = linkedList().find(x => key(x.name) === key(typed)), raw = mine ? mine.rec.url : typed.toLowerCase();
-  const btns = [$('#pw-go'), $('#pw-re')];
+  const btns = [$('#pw-go')];
   try {
     const url = normalize(raw.includes('/') ? raw : `https://strengthlevel.com/strength-standards/${raw.replace(/\s+/g, '-')}/kg`), slug = url.split('/').at(-2);
     let c = force ? null : savedCache(slug);
@@ -503,13 +490,11 @@ async function calcLoad(force) {
       c = (await fetchStandards(url)).cache;
       try { localStorage.setItem(CALC_LS + slug, JSON.stringify(c)); } catch (e) {}
     }
-    const was = CW.c?.slug;
     CW = { c, url, eng: engineOf(c) };
     if (typed) { try { localStorage.setItem(LAST_LS, JSON.stringify({ v: typed, custom: !mine })); } catch (e) {} pickShow(typed); }
     msg.textContent = `Showing ${c.meta.exercise}.`;
     $('#pw-ll').textContent = c.meta.bodyweightRelative ? 'Total load, bodyweight + added (kg)' : `${c.meta.exercise} (kg)`;
     calcPaint();
-    if (was && was !== slug && motionOn('enter')) chartDrop(0);
   } catch (e) { msg.textContent = e.message; }
   btns.forEach(b => b.disabled = false);
 }
@@ -541,10 +526,9 @@ function calcChart() {
   let s = BAND.map((c, i) => `<rect x="${sx(edges[i])}" y="${m.t}" width="${Math.max(0, sx(edges[i + 1]) - sx(edges[i]))}" height="${H - m.t - m.b}" fill="${c}" opacity=".24"/>`).join('');
   for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) s += `<text class="ax" x="${sx(v)}" y="${H - 8}" text-anchor="middle">${v.toFixed(2)}</text>`;
   for (let p = 0; p <= 100; p += 20) s += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${sy(p)}" y2="${sy(p)}"/><text class="ax" x="${m.l - 6}" y="${sy(p) + 4}" text-anchor="end">${p.toFixed(2)}%</text>`;
-  CW.line = xs.map((x, i) => [sx(x), sy(shownPct(PG[i] * 100))]);
-  s += `<path class="pw-line" d="M${CW.line.map(p => p.join(',')).join('L')}" fill="none" stroke="${C.pct}" stroke-width="3"/>`;
+  s += `<path d="M${xs.map((x, i) => `${sx(x)},${sy(shownPct(PG[i] * 100))}`).join('L')}" fill="none" stroke="${C.pct}" stroke-width="3"/>`;
   s += d.thr.map((t, i) => `<circle cx="${sx(t)}" cy="${sy(shownPct(B.P[i] * 100))}" r="5" class="sd" fill="${BAND[i + 1]}"/>`).join('');
-  s += `<line class="pw-mark" x1="${sx(CW.x)}" x2="${sx(CW.x)}" y1="${m.t}" y2="${H - m.b}" stroke="#fff" stroke-dasharray="5 4"/><circle cx="${sx(CW.x)}" cy="${sy(shownPct(CW.p))}" r="7" fill="#fff" stroke="${C.pct}" stroke-width="3"/>`;
+  s += `<line x1="${sx(CW.x)}" x2="${sx(CW.x)}" y1="${m.t}" y2="${H - m.b}" stroke="#fff" stroke-dasharray="5 4"/><circle cx="${sx(CW.x)}" cy="${sy(shownPct(CW.p))}" r="7" fill="#fff" stroke="${C.pct}" stroke-width="3"/>`;
   box.innerHTML = `<svg width="${W}" height="${H}">${s}</svg>`;
   box.onpointermove = box.onpointerdown = e => { const x = x0 + (e.clientX - box.getBoundingClientRect().left - m.l) / (W - m.l - m.r) * (x1 - x0); if (x >= x0 && x <= x1) $('#pw-read').textContent = `${x.toFixed(2)} kg is the ${pctLabel(d.cdf(x) * 100)} percentile`; };
 }
@@ -554,20 +538,20 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .pw-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pw-pick{position:relative}.pw-pick label{width:100%}
 .pw-menu{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;display:grid;gap:2px;max-height:260px;overflow:auto;padding:6px;border:1px solid #ffffff24;border-radius:14px;background:var(--t2);box-shadow:0 14px 40px #000a}.pw-menu[hidden]{display:none}
 .pw-menu button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}.pw-menu span{font-size:12px;color:var(--mute);text-align:right}.pw-menu button:hover,.pw-menu button.on{background:#d96cf226}.pw-menu button.pw-add{color:var(--pct);border-top:1px solid #ffffff1a}.pw-lb{display:block;margin-bottom:4px;font-size:12px;color:var(--mute)}.pw-sel{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font:inherit;text-align:left;color:var(--ink);cursor:pointer}.pw-sel[hidden]{display:none}.pw-sel b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.pw-sel svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.pw-cust{display:flex;gap:8px}.pw-cust[hidden]{display:none}.pw-cust .fi{flex:1;min-width:0}.pw-form .all{grid-column:1/-1}.pw-form label{display:grid;gap:4px;min-width:0;align-content:end;font-size:12px;color:var(--mute)}.pw-form .fi{width:100%}
-.pw-cat{display:inline-block;margin-top:8px;padding:4px 14px;border-radius:99px;color:#0c1812;font-weight:700}
-.pw-track{position:relative;height:10px;border-radius:9px;margin:16px 0;transform-origin:left}#pw-chart rect{transform-box:fill-box;transform-origin:bottom}.pw-track i{position:absolute;top:-5px;width:4px;height:20px;border-radius:3px;background:#fff}
+.pw-cat{display:inline-block;margin-top:8px;padding:4px 14px;border-radius:99px;color:var(--bg);font-weight:700}
+.pw-track{position:relative;height:10px;border-radius:9px;margin:16px 0}.pw-track i{position:absolute;top:-5px;width:4px;height:20px;border-radius:3px;background:#fff}
 .pw-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #ffffff14}.pw-row small{color:var(--mute)}
 .pw-t{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.pw-t th,.pw-t td{padding:7px 3px;border-bottom:1px solid #ffffff14}.pw-src{margin-top:8px}.pw-src a{color:var(--sky)}
 .pw-age{display:grid;gap:4px;align-content:end;min-width:0;font-size:12px;color:var(--mute)}.pw-age>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pw-form .pw-u{display:flex;align-items:center;gap:3px}.pw-form .pw-u .fi{flex:1;width:0;padding-left:8px;padding-right:4px}.pw-u i{font-style:normal}
 .pw-quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pw-quick[hidden]{display:none}.pw-quick .btn{display:grid;justify-items:center;gap:2px;min-width:0;min-height:52px;padding:8px 6px;line-height:1.2}.pw-quick small{font-size:12px;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
 #pw-res .big.two{font-size:clamp(26px,calc(7.4 * var(--vw)),46px);white-space:nowrap}#pw-res .big.two small{display:block;margin:6px 0 0;font-size:14px}
-.pw-bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:16px 8px}.pw-bars>div{display:grid;grid-template-rows:260px auto;gap:6px;min-width:0;text-align:center}.pw-bars span{display:flex;align-items:flex-end;overflow:hidden;border-radius:9px;background:#ffffff08}.pw-bars i{display:flex;justify-content:center;width:100%;min-height:28px;padding-top:6px;border-radius:9px;background:var(--pct);font-style:normal}.pw-bars.two i{min-height:42px}.pw-bars b{font-size:13px;line-height:1.25;color:#0c1812;font-variant-numeric:tabular-nums}.pw-bars.two b{font-size:11px}.pw-bars em{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-style:normal;font-size:11px;line-height:1.25;color:var(--mute)}
+.pw-bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:16px 8px}.pw-bars>div{display:grid;grid-template-rows:260px auto;gap:6px;min-width:0;text-align:center}.pw-bars span{display:flex;align-items:flex-end;overflow:hidden;border-radius:9px;background:#ffffff08}.pw-bars i{display:flex;justify-content:center;width:100%;min-height:28px;padding-top:6px;border-radius:9px;background:var(--pct);font-style:normal}.pw-bars.two i{min-height:42px}.pw-bars b{font-size:13px;line-height:1.25;color:var(--bg);font-variant-numeric:tabular-nums}.pw-bars.two b{font-size:11px}.pw-bars em{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-style:normal;font-size:11px;line-height:1.25;color:var(--mute)}
 #pw-top+*{margin:0}#pw-std+h3{margin-top:6px}
 @media(max-width:1100px){.pw-bars{grid-template-columns:repeat(4,minmax(0,1fr))}.pw-bars>div{grid-template-rows:150px auto}}
 @media(max-width:860px){#calc.on{padding:4px 14px 24px}#calc>.pane{grid-column:1/-1}}
 </style>`);
 
-window.PCT = { fill, reload: () => { store = null; flush(); }, calc: calcShow, modeChanged, label: pctLabel, shown: shownPct, C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge, base: baseDialog };
+window.PCT = { reload: () => { store = null; flush(); }, calc: calcShow, modeChanged, label: pctLabel, shown: shownPct, C, BAND, linked, points, score, tipHtml, sessionHtml, menu: menuOpen, dialog: linkDialog, move, paintBadge, base: baseDialog };
 $$('#list button[data-e]').forEach(paintBadge);
 if (cur) { syncStrength(); paintHead(); draw(); }
 })();

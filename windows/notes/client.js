@@ -14,7 +14,8 @@ const noteRow=n=>`<button class="nr" data-id="${esc(n.id)}"><b>${esc(title(n))}<
 function noteList(){const l=liveN().filter(n=>n.body.toLowerCase().includes(nq.toLowerCase())),age=n=>(Date.now()-n.u)/864e5;
  return[['Today',l.filter(n=>age(n)<1)],['Previous 7 days',l.filter(n=>age(n)>=1&&age(n)<7)],['Earlier',l.filter(n=>age(n)>=7)]].filter(g=>g[1].length).map(([h,g])=>`<h3>${h}</h3><div class="ng">${g.map(noteRow).join('')}</div>`).join('')||'<p class="sub">No notes.</p>'}
 
-const NOTE_TAGS={B:'b',STRONG:'b',I:'i',EM:'i',U:'u',H1:'h1',H2:'h1',H3:'h1',BR:'br',HR:'hr',DIV:'div',P:'div'},BLK=new Set(['DIV','P','H1','H2','H3','HR']);
+const MAX_INDENT=5,indentOf=b=>b.getAttribute&&+b.getAttribute('data-i')||0;
+const NOTE_TAGS={B:'b',STRONG:'b',I:'i',EM:'i',U:'u',H1:'h1',H2:'h2',H3:'h3',BR:'br',HR:'hr',DIV:'div',P:'div'},BLK=new Set(['DIV','P','H1','H2','H3','HR']);
 // Code blocks, tables and timers are kept as <div data-code>, <div data-tbl> and <span data-t> (see the sections further down).
 function cleanHtml(html){
  const src=new DOMParser().parseFromString('<body>'+html,'text/html').body,out=document.createElement('div');
@@ -26,13 +27,13 @@ function cleanHtml(html){
   if(n.nodeName==='DIV'&&n.hasAttribute('data-tbl')){const t=n.querySelector('table');if(t){const el=cleanTable(t);to.append(el);keepF(n,el)}continue}
   if(n.nodeName==='DIV'&&n.hasAttribute('data-cols')){const el=cleanCols(n);to.append(el);keepF(n,el);continue}
   if(n.nodeName==='SPAN'&&n.hasAttribute('data-t')){const t=+n.getAttribute('data-t');
-   if(t>0){const el=document.createElement('span');el.setAttribute('data-t',Math.round(t));el.setAttribute('contenteditable','false');el.textContent=n.textContent;to.append(el);continue}}
+   if(t>0){const el=document.createElement('span');el.setAttribute('data-t',Math.round(t));el.setAttribute('contenteditable','false');el.textContent=n.textContent;const md=n.getAttribute('data-m');if(md==='d'||md==='s')el.setAttribute('data-m',md);to.append(el);continue}}
   if(n.nodeName==='SPAN'&&n.hasAttribute('data-h')){const el=document.createElement('span');el.setAttribute('data-h','');to.append(el);walk(n,el);continue}
   const tag=NOTE_TAGS[n.nodeName];
   if(tag==='br'||tag==='hr'){to.append(document.createElement(tag));continue}
   if(tag){const el=document.createElement(tag);to.append(el);
-   if(tag==='div'){const l=n.getAttribute('data-l');if(/^(b|n|bi|tri)$/.test(l)){if(/^[12]$/.test(n.getAttribute('data-c')))el.setAttribute('data-c',n.getAttribute('data-c'));el.setAttribute('data-l',l);if(l==='n'){const k=parseInt(n.getAttribute('data-n'),10);el.setAttribute('data-n',k>0&&k<1000?k:1)}}}
-   if(tag==='div'||tag==='h1')keepF(n,el);
+   if(tag==='div'){const l=n.getAttribute('data-l');if(/^(b|n|bi|tri)$/.test(l)){if(/^[12]$/.test(n.getAttribute('data-c')))el.setAttribute('data-c',n.getAttribute('data-c'));el.setAttribute('data-l',l);if(l==='n'){const k=parseInt(n.getAttribute('data-n'),10);el.setAttribute('data-n',k>0&&k<1000?k:1)}const i=+n.getAttribute('data-i');if(i>=1&&i<=MAX_INDENT)el.setAttribute('data-i',i)}}
+   if(/^(div|h[123])$/.test(tag))keepF(n,el);
    walk(n,el);continue}
   let dest=to;
   if(n.nodeName==='SPAN'){const st=n.style,fw=st.fontWeight,tags=[];
@@ -52,14 +53,14 @@ function cleanHtml(html){
   tb.append(cg,body);w.append(tb);return w;
  }
  function cleanCols(from){
-  const el=colsNew(),to=el.querySelectorAll('td'),cells=[...from.querySelectorAll('td')].filter(td=>td.closest('[data-cols]')===from);
+  const el=colsNew(),to=el.querySelectorAll('td'),cells=ownCells(from);
   to.forEach((td,i)=>{if(!cells[i])return;td.textContent='';walk(cells[i],td);wrapRuns(td);if(!td.firstChild)td.innerHTML='<div><br></div>'});
   return el;
  }
  walk(src,out);return out.innerHTML;
 }
 function colsNew(){const w=document.createElement('div');w.setAttribute('data-cols','');w.innerHTML='<table><tbody><tr><td><div><br></div></td><td><div><br></div></td></tr></tbody></table>';return w}
-const colCells=el=>[...el.querySelectorAll('[data-cols] td')];
+const colCells=el=>[...el.querySelectorAll('[data-cols] td')].filter(isCol);
 const htmlFor=n=>(n.html!=null?cleanHtml(n.html):n.body.split('\n').map(l=>`<div>${l?esc(l):'<br>'}</div>`).join(''))||'<div><br></div>';
 const tx=(n,top)=>{if(n.nodeType===3)return n.data.replace(/\u00a0/g,' ');if(n.nodeName==='BR')return'\n';let s='';for(let c=n.firstChild;c;c=c.nextSibling)s+=tx(c);return!top&&BLK.has(n.nodeName)?s+'\n':s};
 function blocks(ed){
@@ -71,9 +72,9 @@ function blocks(ed){
   else{if(!run){run={nodes:[],t:''};out.push(run)}run.nodes.push(n);run.t+=tx(n,true)}}
  out.forEach(b=>b.t=b.t.replace(/\n$/,''));return out;
 }
-const objText=(n,o)=>o==='cols'?[...n.querySelectorAll('td')].flatMap(td=>blocks(td).map(lineText)).join('\n'):o==='code'?'```'+n.getAttribute('data-code')+'\n'+(n.querySelector('code')?codeText(n.querySelector('code')):'')+'\n```':[...n.querySelectorAll('tr')].map(r=>[...r.children].map(c=>tx(c,true).replace(/\n+/g,' ').trim()).join(' | ')).join('\n');
+const objText=(n,o)=>o==='cols'?ownCells(n).flatMap(td=>blocks(td).map(lineText)).join('\n'):o==='code'?'```'+n.getAttribute('data-code')+'\n'+(n.querySelector('code')?codeText(n.querySelector('code')):'')+'\n```':[...n.querySelectorAll('tr')].map(r=>[...r.children].map(c=>tx(c,true).replace(/\n+/g,' ').trim()).join(' | ')).join('\n');
 const boxMark=b=>['[ ] ','[-] ','[x] '][+b.nodes[0].getAttribute('data-c')||0];
-const lineText=b=>(b.obj?objText(b.nodes[0],b.obj):b.hr?'---':b.l==='b'?'- '+b.t:b.l==='n'?(b.n||1)+'. '+b.t:b.l?boxMark(b)+b.t:b.t).replace(/\u200b/g,'');
+const lineText=b=>(b.obj?objText(b.nodes[0],b.obj):b.hr?'---':(b.l?'  '.repeat(indentOf(b.nodes[0])):'')+(b.l==='b'?'- '+b.t:b.l==='n'?(b.n||1)+'. '+b.t:b.l?boxMark(b)+b.t:b.t)).replace(/\u200b/g,'');
 const bodyOf=ed=>blocks(ed).map(lineText).join('\n');
 function caretOffset(ed){const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;const r=document.createRange();r.selectNodeContents(ed);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length}
 function setCaret(ed,off){
@@ -95,7 +96,7 @@ function paintNotes(){
   $('#notes').innerHTML=`<div class="fl"><button class="npill" data-back title="All notes (Alt+${ak('note-all')})" aria-keyshortcuts="Alt+${ak('note-all')}"><span aria-hidden="true">\u2039</span> All notes</button><span class="g"></span><button class="npill npill-del" data-del title="Delete note (Alt+${ak('note-del')})" aria-keyshortcuts="Alt+${ak('note-del')}">Delete</button></div><div id="nt" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start typing" data-id="${esc(n.id)}" autocorrect="off" spellcheck="true"></div>`;
   const e=$('#nt');ntSet(e,n);cmdPaint(e);wkoSoon();nfShow(true);return}
  nid=null;nfShow(false);hlClear();cmHide();tcHide();
- $('#notes').innerHTML=`<h2>Notes</h2><input class="fi" id="nq" type="search" placeholder="Search" value="${esc(nq)}"><div id="nl">${noteList()}</div><p class="sub nkh">Shortcuts: ${ALT_DEFS.filter(d=>d.scope==='notes').map(d=>`Alt+${altKey(d)} ${d.name.toLowerCase()}`).join(' \u00b7 ')} \u00b7 tap Alt on its own to see them all</p><button class="btn fab" data-new aria-label="New note" title="New note (Alt+${ak('note-new')})" aria-keyshortcuts="Alt+${ak('note-new')}">✎ New</button>`;
+ $('#notes').innerHTML=`<h2>Notes</h2><input class="fi" id="nq" type="search" placeholder="Search" value="${esc(nq)}"><div id="nl">${noteList()}</div><p class="sub nkh">Shortcuts: Alt+1\u20139 recent notes \u00b7 ${ALT_DEFS.filter(d=>d.scope==='notes').map(d=>`Alt+${altKey(d)} ${d.name.toLowerCase()}`).join(' \u00b7 ')} \u00b7 tap Alt on its own to see them all</p><button class="btn fab" data-new aria-label="New note" title="New note (Alt+${ak('note-new')})" aria-keyshortcuts="Alt+${ak('note-new')}">✎ New</button>`;
 }
 function noteAct(kind,r,id){
  const n=N.find(x=>x.id===nid),old=nid,drop=m=>{m.x=1;m.u=Date.now();dirty=true};
@@ -110,17 +111,41 @@ $('#notes').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.has
  if(b.dataset.new!==undefined)noteAct('new',r);else if(b.dataset.id)noteAct('open',r,b.dataset.id);else if(b.dataset.back!==undefined)noteAct('back',r);else if(b.dataset.del!==undefined)noteAct('del',r)};
 $('#notes').oninput=e=>{if(e.target.id==='nt'){if(/^insert(Composition)?Text$/.test(e.inputType||''))listAuto(e.target);else if(e.inputType==='insertParagraph')listCarry(e.target);saveNote();cmdPaint(e.target);wkoSoon();cmUpdate(e.target);const s=getSelection();painted=s.isCollapsed?{ed:e.target,a:s.anchorNode,o:s.anchorOffset}:null;requestAnimationFrame(()=>requestAnimationFrame(()=>painted=null))}else if(e.target.matches&&e.target.matches('div[data-code] > code')){saveNote();codePaint($('#nt'))}else if(e.target.id==='nq'){nq=e.target.value;$('#nl').innerHTML=noteList()}};
 
-const inColumn=n=>n.parentNode&&n.parentNode.nodeName==='TD'&&!!n.parentNode.closest('[data-cols]');
+const boxOf=el=>el.closest('div[data-cols],div[data-tbl]'),isCol=td=>!!td&&!!boxOf(td)?.hasAttribute('data-cols'),ownCells=box=>[...box.querySelectorAll('td')].filter(td=>boxOf(td)===box);
+const inColumn=n=>n.parentNode&&n.parentNode.nodeName==='TD'&&isCol(n.parentNode);
 const caretBlock=ed=>{const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;let n=s.anchorNode;while(n&&n.parentNode!==ed&&!inColumn(n))n=n.parentNode;return n&&n.nodeType===1&&n!==ed?n:null};
 const textBeforeCaret=(b,s)=>{const r=document.createRange();r.selectNodeContents(b);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().replace(/\u00a0/g,' ')};
 function putCaret(node,off=0){const r=document.createRange();r.setStart(node,off);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}
 function renumber(ed){
  for(const c of[ed,...colCells(ed)]){
-  let k=0,run=false;
+  const run=[];
   for(const b of c.children){
-   if(b.getAttribute('data-l')==='n'){const own=parseInt(b.getAttribute('data-n'),10)||1;k=run?k+1:own;run=true;if(b.getAttribute('data-n')!==String(k))b.setAttribute('data-n',k)}
-   else run=false}}
+   const l=b.getAttribute('data-l'),i=indentOf(b);
+   if(!l){run.length=0;continue}
+   if(l!=='n'){run.length=Math.min(run.length,i);continue}
+   const k=run[i]?run[i]+1:i?1:parseInt(b.getAttribute('data-n'),10)||1;
+   run.length=i;run[i]=k;
+   if(b.getAttribute('data-n')!==String(k))b.setAttribute('data-n',k);
+  }
+ }
 }
+function setIndent(b,level){const i=Math.max(0,Math.min(MAX_INDENT,level));if(i)b.setAttribute('data-i',i);else b.removeAttribute('data-i')}
+function listIndent(e,ed){
+ if(e.ctrlKey||e.metaKey||e.altKey)return false;
+ const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return false;
+ const r=s.getRangeAt(0),here=caretBlock(ed);
+ const items=s.isCollapsed?(here&&here.getAttribute('data-l')?[here]:[]):[...ed.querySelectorAll('div[data-l]')].filter(b=>r.intersectsNode(b));
+ if(!items.length)return false;
+ e.preventDefault();
+ const moved=items.filter(b=>e.shiftKey?indentOf(b)>0:indentOf(b)<MAX_INDENT);
+ if(!moved.length)return true;
+ const before=noteSnap(ed);
+ for(const b of moved)setIndent(b,indentOf(b)+(e.shiftKey?-1:1));
+ renumber(ed);saveNote();cmdPaint(ed);noteDid(e.shiftKey?'Moved a list item out':'Indented a list item',before,ed);
+ return true;
+}
+function noteSnap(ed){const c=ed.cloneNode(true);c.querySelectorAll('div:empty').forEach(d=>d.innerHTML='<br>');return{html:cleanHtml(c.innerHTML),body:bodyOf(ed)}}
+function noteDid(label,before,ed,extra=[],keepText){undoPush(label,[...extra,{t:'note',id:ed.dataset.id,before,after:noteNorm(bodyOf(ed)),...(keepText?{text:keepText}:{})}])}
 function listAuto(ed){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return false;
  let b=caretBlock(ed);
@@ -142,7 +167,7 @@ function listCarry(ed){
   if(noText(c))c.removeAttribute('data-c');else if(noText(p))p.removeAttribute('data-c');
   if(isHead(c)&&isHead(p)){if(noText(p)&&!noText(c))p.removeAttribute('data-f');else c.setAttribute('data-f','i')}
  }
- const copy=(from,to)=>{to.setAttribute('data-l',from.getAttribute('data-l'));if(from.getAttribute('data-n'))to.setAttribute('data-n',from.getAttribute('data-n'))};
+ const copy=(from,to)=>{to.setAttribute('data-l',from.getAttribute('data-l'));for(const a of['data-n','data-i'])if(from.getAttribute(a))to.setAttribute(a,from.getAttribute(a))};
  if(has(p)&&!has(c)&&c.nodeName==='DIV')copy(p,c);
  else if(has(c)&&!has(p)&&p&&p.nodeName==='DIV'&&!p.hasAttribute('data-tbl')&&!p.hasAttribute('data-code')&&!p.hasAttribute('data-cols')&&!p.textContent.trim())copy(c,p);
  renumber(ed);
@@ -151,19 +176,20 @@ function listKey(e,ed){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return false;
  const b=caretBlock(ed);if(!b||!b.getAttribute('data-l'))return false;
  const off=()=>{const r=document.createRange();r.selectNodeContents(b);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length};
- const plain=()=>{b.removeAttribute('data-l');b.removeAttribute('data-n');b.removeAttribute('data-c');if(!b.firstChild)b.append(document.createElement('br'));putCaret(b,0);renumber(ed);saveNote();cmdPaint(ed)};
- if(e.key==='Enter'&&!b.textContent.replace(/\u00a0/g,' ').trim()){e.preventDefault();plain();return true}
- if(e.key==='Backspace'&&off()===0){e.preventDefault();plain();return true}
+ const plain=()=>{for(const a of['data-l','data-n','data-c','data-i'])b.removeAttribute(a);if(!b.firstChild)b.append(document.createElement('br'));putCaret(b,0);renumber(ed);saveNote();cmdPaint(ed)};
+ const back=()=>{if(!indentOf(b))return plain();setIndent(b,indentOf(b)-1);putCaret(b,0);renumber(ed);saveNote();cmdPaint(ed)};
+ if(e.key==='Enter'&&!b.textContent.replace(/\u00a0/g,' ').trim()){e.preventDefault();back();return true}
+ if(e.key==='Backspace'&&off()===0){e.preventDefault();back();return true}
  return false;
 }
 
 function colsBack(ed){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return false;
- const at=s.anchorNode,el=at.nodeType===1?at:at.parentElement,td=el&&el.closest('[data-cols] td');if(!td||!ed.contains(td))return false;
+ const at=s.anchorNode,el=at.nodeType===1?at:at.parentElement,td=el&&el.closest('td');if(!isCol(td)||!ed.contains(td))return false;
  const r=document.createRange();r.selectNodeContents(td);r.setEnd(at,s.anchorOffset);
  const before=r.cloneContents();
  if(before.textContent.replace(/\u200b/g,'')||before.querySelector('br,hr,span[data-t]')||before.children.length>1)return false;
- const box=td.closest('[data-cols]'),cells=[...box.querySelectorAll('td')],empty=c=>!c.querySelector('hr,span[data-t],[data-l]')&&noText(c);
+ const box=boxOf(td),cells=ownCells(box),empty=c=>!c.querySelector('hr,span[data-t],[data-l]')&&noText(c);
  if(cells.every(empty)){const d=document.createElement('div');d.innerHTML='<br>';box.replaceWith(d);putCaret(d,0)}
  else if(td===cells[0]){
   wrapRuns(cells[0]);wrapRuns(cells[1]);
@@ -176,7 +202,7 @@ $('#notes').addEventListener('beforeinput',e=>{if(e.target.id==='nt'&&e.inputTyp
 const NF_KEYS={b:'bold',i:'italic',u:'underline'};
 $('#notes').addEventListener('keydown',e=>{
  if(e.target.id!=='nt')return;
- if(!e.isComposing){if(CM.el&&cmKey(e))return;if(e.key==='Tab'&&tblTabKey(e))return}
+ if(!e.isComposing){if(CM.el&&cmKey(e))return;if(e.key==='Tab'&&(listIndent(e,e.target)||tblTabKey(e)))return}
  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&NF_KEYS[e.key.toLowerCase()]){e.preventDefault();nfDo(NF_KEYS[e.key.toLowerCase()]);return}
  if(e.isComposing)return;
  if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&cmdEnter(e.target)){e.preventDefault();return}
@@ -185,7 +211,7 @@ $('#notes').addEventListener('keydown',e=>{
  if(e.key==='Backspace'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&colsBack(e.target)){e.preventDefault();return}
  if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){
   const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return;
-  const el=s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement,h=el&&el.closest('h1');
+  const el=s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement,h=el&&el.closest('h1,h2,h3');
   if(!h||!e.target.contains(h))return;
   const r=document.createRange();r.setStart(s.anchorNode,s.anchorOffset);r.setEnd(h,h.childNodes.length);
   if(r.toString()!=='')return;
@@ -223,7 +249,7 @@ function nfDo(f){
 }
 function nfState(){
  const ed=$('#nt'),s=getSelection();if(!ed||NF.hidden||(phone()&&!NF.classList.contains('open'))||!s.rangeCount||!ed.contains(s.anchorNode))return;
- const el=s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement,t=el&&el.closest('h1,span[data-h]'),h=!!(t&&ed.contains(t));
+ const el=s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement,t=el&&el.closest('h1,h2,h3,span[data-h]'),h=!!(t&&ed.contains(t));
  const set=(f,on)=>{const b=NF.querySelector(`[data-f="${f}"]`);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)};
  set('h1',h);set('p',!h);for(const c of['bold','italic','underline'])set(c,document.queryCommandState(c));
 }
@@ -239,6 +265,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phone()&&NF.classLi
 
 // fill: what Enter writes for a command that needs more from you (back: how many characters to step the cursor back into it); no fill = it runs at once
 const CMD_DEFS=[
+ {n:'h1',d:'Large heading',hash:true},
+ {n:'h2',d:'Medium heading',hash:true},
+ {n:'h3',d:'Small heading',hash:true},
  {n:'div',d:'Divider line'},
  {n:'vdiv',d:'Vertical divider: text on both sides'},
  {n:'code',d:'Code block'},
@@ -246,10 +275,29 @@ const CMD_DEFS=[
  {n:'tribox',d:'Checklist: empty, part-done or ticked'},
  {n:'fold',d:'Collapsible section'},
  {n:'table',d:'Table you can add rows and columns to'},
- {n:'timer',d:'Countdown: timer "14:30", "14:30:05" or "25th 14:30"',fill:'timer ""',back:1},
+ {n:'timer',d:'Countdown: timer "14:30", "25th 14:30" or "12/25" (add -seccount for seconds)',fill:'timer ""',back:1},
  {n:'wko-upload',d:'Upload workouts: wko-upload ** data **',fill:'wko-upload ** ',back:0},
  {n:'wko-backups',d:'Workbook backups'},
- {n:'version-change',d:'Set the app version on all devices: version-change "1.2"',fill:'version-change ""',back:1}];
+ {n:'version-change',d:'Set the app version on all devices: version-change "1.2"',fill:'version-change ""',back:1},
+ {n:'flag',d:'Add or take minutes in the work tracker: #flag "TT/I" "26/12/26" "-50"',fill:'flag "',back:0,hash:true},
+ {n:'undo',d:'Undo the last thing you did',hash:true}];
+const HASH_CMDS=CMD_DEFS.filter(d=>d.hash).map(d=>d.n),FLAG_ARGS=[{n:'TT/I',also:['tti'],d:'TT/I in the work tracker'},{n:'WorkComplete',also:[],d:'Work complete in the work tracker'}];
+function parseFlag(rest){
+ let at=0;
+ const next=()=>{const m=/^[\s\u00a0"\u201c\u201d]+([^\s\u00a0"\u201c\u201d]+)["\u201c\u201d]*/.exec(rest.slice(at));if(!m)return null;at+=m[0].length;return m[1]};
+ let name=next();if(!name)return null;
+ if(/^work$/i.test(name)){const mark=at,word=next();if(word&&/^complete$/i.test(word))name+=word;else at=mark}
+ const list=WFLAG[name.toLowerCase()];
+ let value=next(),date=todayISO();
+ const d=/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?$/.exec(value||'');
+ if(d){
+  const y=d[3]?(d[3].length===2?2000:0)+ +d[3]:+date.slice(0,4),x=new Date(Date.UTC(y,d[2]-1,+d[1]));
+  date=x.getUTCDate()===+d[1]&&x.getUTCMonth()===d[2]-1?x.toISOString().slice(0,10):null;
+  value=next();
+ }
+ const min=/^[+\-\u2212\u2013]?\d+(\.\d+)?$/.test(value||'')?Math.round(+value.replace(/[\u2212\u2013]/,'-')):0;
+ return{list,date,min,end:at,ok:!!(list&&date&&min)};
+}
 const CMD_NAMES=CMD_DEFS.map(d=>d.n);
 const WKO_ISSUE='\u26a0 wko-upload: ',WKO_WARN='\u26a0 wko-upload (warning): ',isIssue=t=>t.startsWith(WKO_ISSUE)||t.startsWith(WKO_WARN);
 const ccRx=()=>cmdChar().replace(/[\\^$.*+?()[\]{}|\/]/g,'\\$&');
@@ -280,18 +328,19 @@ function wrapRuns(ed){
   if(!run){if(n.nodeType===3&&!n.data.trim()){n.remove();continue}run=document.createElement('div');n.before(run)}
   run.append(n)}
 }
-const CELL_CMDS=['timer','wko-backups','version-change'],COL_CMDS=['div','bibox','tribox',...CELL_CMDS];
-const cellCmds=td=>td.closest('[data-cols]')?COL_CMDS:CELL_CMDS;
+const CELL_CMDS=['timer','wko-backups','version-change','flag','undo'],COL_CMDS=['div','table','h1','h2','h3','bibox','tribox',...CELL_CMDS];
+const cellCmds=td=>isCol(td)?COL_CMDS:CELL_CMDS;
 function cellLines(td){
  const out=[];let run=null;
  for(const n of td.childNodes){
   if(n.nodeName==='BR'){run=null;continue}
-  if(n.nodeType===1&&BLK.has(n.nodeName)){run=null;out.push({nodes:[n],t:tx(n,true),cell:td})}
+  if(n.nodeName==='DIV'&&n.hasAttribute('data-tbl')){run=null;out.push(...[...n.querySelectorAll('td')].flatMap(cellLines))}
+  else if(n.nodeType===1&&BLK.has(n.nodeName)){run=null;out.push({nodes:[n],t:tx(n,true),cell:td})}
   else{if(!run){run={nodes:[],t:'',cell:td};out.push(run)}run.nodes.push(n);run.t+=tx(n,true)}}
  out.forEach(b=>b.t=b.t.replace(/\n$/,''));return out;
 }
 function cmdScan(ed){
- const all=blocks(ed).flatMap(b=>b.obj==='tbl'||b.obj==='cols'?[b,...[...b.nodes[0].querySelectorAll('td')].flatMap(cellLines)]:[b]),real=all.filter(b=>!isIssue(b.t)),issues=all.filter(b=>isIssue(b.t));
+ const all=blocks(ed).flatMap(b=>b.obj==='tbl'||b.obj==='cols'?[b,...ownCells(b.nodes[0]).flatMap(cellLines)]:[b]),real=all.filter(b=>!isIssue(b.t)),issues=all.filter(b=>isIssue(b.t));
  const starts=[];let c=0;real.forEach(b=>{starts.push(c);c+=b.t.length+1});
  const T=real.map(b=>b.t).join('\n'),at=i=>{let k=0;while(k<real.length-1&&i>=starts[k+1])k++;return k};
  let car=null;const sel=getSelection(),an=sel.rangeCount&&sel.isCollapsed?sel.anchorNode:null;
@@ -299,9 +348,9 @@ function cmdScan(ed){
   const holds=b=>b.nodes.some(n=>n===an||n.contains(an));
   let k=real.findIndex(b=>b.cell&&holds(b));if(k<0)k=real.findIndex(holds);
   if(k>=0){const r=document.createRange();r.setStartBefore(real[k].nodes[0]);r.setEnd(sel.anchorNode,sel.anchorOffset);car={k,off:r.toString().length}}}
- const toks=[],cc=cmdChar(),rx=new RegExp('(^|[\\s\\u200b])('+ccRx()+'([a-z-]*))(?=$|\\s|\\*)','gi');
- real.forEach((b,k)=>{if(!b.t.includes(cc))return;let m;rx.lastIndex=0;
-  while(m=rx.exec(b.t)){const s0=m.index+m[1].length;if(b.cell&&!cellCmds(b.cell).some(n=>n.startsWith(m[3].toLowerCase())))continue;toks.push({k,s:s0,e:s0+m[2].length,name:m[3].toLowerCase(),abs:starts[k]+s0})}});
+ const toks=[],cc=cmdChar(),rx=new RegExp('(^|[\\s\\u200b])((?:'+ccRx()+'|#)([a-z0-9-]*))(?=$|\\s|\\*)','gi');
+ real.forEach((b,k)=>{if(!b.t.includes(cc)&&!b.t.includes('#'))return;let m;rx.lastIndex=0;
+  while(m=rx.exec(b.t)){const s0=m.index+m[1].length;if(m[2][0]!==cc&&!(m[3]&&HASH_CMDS.some(n=>n.startsWith(m[3].toLowerCase()))))continue;if(b.cell&&!cellCmds(b.cell).some(n=>n.startsWith(m[3].toLowerCase())))continue;toks.push({k,s:s0,e:s0+m[2].length,name:m[3].toLowerCase(),abs:starts[k]+s0})}});
  let wko=null;const wt=toks.find(t=>t.name==='wko-upload');
  if(wt){
   const m=wkoRx().exec(T.slice(wt.abs)),z=m?wt.abs+m[0].length:T.length;
@@ -310,9 +359,10 @@ function cmdScan(ed){
  const free=toks.filter(t=>!(wko&&t!==wko.tok&&t.abs>=wko.a&&t.abs<wko.z));
  for(const t of free){
   const after=real[t.k].t[t.e],exact=CMD_NAMES.includes(t.name);
+  if(t.name==='flag'){const f=parseFlag(real[t.k].t.slice(t.e));t.flag=f;t.argEnd=t.e+(f?f.end:0);t.kind=f&&f.ok?'full':car&&car.k===t.k&&car.off>=t.s?'part':null;continue}
   if(t.name==='timer'){ // `timer "X": the quoted time is part of the command
-   const line=real[t.k].t,m=/^(\s+["\u201c])([^"\u201c\u201d\n]*)(["\u201d])/.exec(line.slice(t.e)),inCar=car&&car.k===t.k;
-   if(m){t.e+=m[0].length;t.arg=m[2];t.kind=parseTimer(m[2])?'full':inCar&&car.off>=t.s&&car.off<=t.e?'part':null}
+   const line=real[t.k].t,m=/^(\s+["\u201c])([^"\u201c\u201d\n]*)(["\u201d])([ \u00a0]+-seccount(?![\w-]))?/i.exec(line.slice(t.e)),inCar=car&&car.k===t.k;
+   if(m){t.e+=m[0].length;t.arg=m[2]+(m[4]||'');t.kind=parseTimer(t.arg)?'full':inCar&&car.off>=t.s&&car.off<=t.e?'part':null}
    else t.kind=inCar&&car.off===line.length&&car.off>=t.e&&/^\s*["\u201c]?[^"\u201c\u201d\n]*$/.test(line.slice(t.e))?'part':null;
    continue}
   t.kind=exact&&(t.name==='wko-upload'||after!=='*')?'full':!exact&&car&&car.k===t.k&&car.off===t.e&&CMD_NAMES.some(n=>n.startsWith(t.name))?'part':null}
@@ -328,7 +378,7 @@ function cmdPaint(ed){
  const sc=cmdScan(ed),seg=[];
  for(const t of sc.toks){
   if(sc.wko&&t===sc.wko.tok)seg.push({c:sc.valid?'ok':'cmd',k0:t.k,o0:t.s,k1:sc.wko.to,o1:sc.wko.z-sc.starts[sc.wko.to]});
-  else seg.push({c:t.kind==='full'&&t.name!=='wko-upload'&&(t.name!=='version-change'||t.valid)?'ok':'cmd',k0:t.k,o0:t.s,k1:t.k,o1:t.name==='version-change'&&t.kind==='full'?t.argEnd:t.e})}
+  else seg.push({c:t.kind==='full'&&t.name!=='wko-upload'&&(t.name!=='version-change'||t.valid)?'ok':'cmd',k0:t.k,o0:t.s,k1:t.k,o1:(t.name==='version-change'||t.name==='flag')&&t.kind==='full'?t.argEnd:t.e})}
  const cat=new Map(),rng={cmd:[],ok:[]};
  for(const g of seg)for(let k=g.k0;k<=g.k1;k++){
   const b=sc.real[k],o0=k===g.k0?g.o0:0,o1=k===g.k1?g.o1:b.t.length;
@@ -367,8 +417,10 @@ function cmdEnter(ed){
   if(!sc.valid||!CMD.plan)return false;
   wkoStart(ed);return true}
  const t=sc.toks.find(t=>t.kind==='full'&&t.k===sc.car.k&&sc.car.off>=t.s&&sc.car.off<=(t.argEnd===undefined?t.e:t.argEnd));
- if(!t)return false;
- if(/^(bibox|tribox|fold)$/.test(t.name))cmdLine(ed,t);else if(t.name==='div')cmdDiv(ed,t);
+ if(!t){if(sc.toks.some(x=>x.name==='flag'&&x.k===sc.car.k&&x.kind!=='full'))toast('Flag needs TT/I or WorkComplete, then a number of minutes',true);return false}
+ if(t.name==='flag')cmdFlag(ed,t);else if(t.name==='undo')cmdUndo(ed,t);
+ else if(/^h[123]$/.test(t.name))cmdHead(ed,t);
+ else if(/^(bibox|tribox|fold)$/.test(t.name))cmdLine(ed,t);else if(t.name==='div')cmdDiv(ed,t);
  else if(t.name==='vdiv')cmdDiv(ed,t,colsNew,el=>{ed.focus({preventScroll:true});putCaret(el.querySelector('td>div'),0)});else if(t.name==='code')cmdDiv(ed,t,codeNew,el=>{const c=el.querySelector('code');c.focus({preventScroll:true});putCaret(c,0)});
  else if(t.name==='table')cmdDiv(ed,t,()=>tblNew(),el=>tblCaret(el.querySelector('td')));
  else if(t.name==='timer')cmdTimer(ed,t);else if(t.name==='wko-backups')cmdBackups(ed,t);else if(t.name==='version-change'&&t.valid)cmdVersion(ed,t);else return false;
@@ -390,12 +442,28 @@ function dropText(ed,sc,k0,o0,k1,o1){
  if(!ed.firstChild)ed.innerHTML='<div><br></div>';
  return spot||[ed.firstChild,false];
 }
+function cutToken(ed,sc,t,end){
+ const b=sc.real[t.k],A=domPos(b,t.s),Z=domPos(b,end),r=document.createRange(),el=b.nodes[0];
+ sc.issues.forEach(x=>x.nodes.forEach(n=>n.remove()));
+ r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);r.deleteContents();
+ ed.focus({preventScroll:true});
+ if(el.nodeType===1&&noText(el)){el.innerHTML='<br>';putCaret(el,0)}else{const s=getSelection();s.removeAllRanges();s.addRange(r)}
+}
 function cursorAt(spot){const[el,end]=spot;if(end&&el.lastChild&&el.lastChild.nodeType===3)putCaret(el.lastChild,el.lastChild.data.length);else if(end)putCaret(el,el.childNodes.length);else putCaret(el,0)}
 function cmdDone(ed,quiet){saveNote();CMD.ok=false;CMD.text='';CMD.plan=null;cmdPaint(ed);if(!quiet)success()}
 function cmdVersion(ed,t0){
  wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name===t0.name&&x.abs===t0.abs);if(!t||!t.valid)return;
- const v=t.value;cursorAt(dropText(ed,sc,t.k,t.s,t.k,t.argEnd));cmdDone(ed,true);
- setAppVersion(v);toast('Version set to '+v);
+ const v=t.value,was=curVersion();cursorAt(dropText(ed,sc,t.k,t.s,t.k,t.argEnd));cmdDone(ed,true);
+ setAppVersion(v);undoPush('Set the version to '+v,[{t:'ver',from:was,to:curVersion()}]);toast('Version set to '+v);
+}
+function cmdFlag(ed,t0){
+ wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name==='flag'&&x.abs===t0.abs);if(!t||!t.flag?.ok)return;
+ const{list,date,min}=t.flag;cutToken(ed,sc,t,t.argEnd);cmdDone(ed);
+ toast(flagWork(list,date,min));
+}
+function cmdUndo(ed,t0){
+ wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name==='undo'&&x.abs===t0.abs);if(!t)return;
+ cutToken(ed,sc,t,t.e);cmdDone(ed,true);undoRun();
 }
 function cmdBackups(ed,t0){
  wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name===t0.name&&x.abs===t0.abs);if(!t)return;
@@ -405,6 +473,7 @@ function cmdDiv(ed,t0,mk,place){
  wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name===t0.name&&x.abs===t0.abs);if(!t)return;
  const b=sc.real[t.k],blk=b.nodes[0],A=domPos(b,t.s),Z=domPos(b,t.e),r=document.createRange();
  r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);r.deleteContents();
+ const was=noteSnap(ed),did=()=>noteDid({div:'Added a divider',vdiv:'Added a vertical divider',code:'Added a code block',table:'Added a table'}[t.name],was,ed);
  r.setEnd(blk,blk.childNodes.length);
  const nd=document.createElement('div');nd.append(r.extractContents());
  const tw=document.createTreeWalker(nd,NodeFilter.SHOW_TEXT);let x=tw.nextNode();if(x)x.data=x.data.replace(/^[\s\u00a0]+/,'');
@@ -413,7 +482,7 @@ function cmdDiv(ed,t0,mk,place){
  const hr=mk?mk():document.createElement('hr');
  const fo=blk.getAttribute('data-f');if(fo){const gone=!blk.textContent.trim();hr.setAttribute('data-f',gone?fo:'i');nd.setAttribute('data-f','i')}
  if(noText(blk))blk.replaceWith(hr,nd);else blk.after(hr,nd);
- if(place){cmdDone(ed,true);place(hr)}else{putCaret(nd,0);cmdDone(ed,true)}
+ if(place){cmdDone(ed,true);did();place(hr)}else{putCaret(nd,0);cmdDone(ed,true);did()}
 }
 function wkoStart(ed){
  const plan=CMD.plan;
@@ -426,11 +495,12 @@ async function wkoSend(plan){
  try{
   const res=await API('/api/append',{rows:planRows(plan)});
   CMD.busy=false;
-  const ed=$('#nt');
-  if(ed&&ed.isConnected&&ed.dataset.id===id){wrapLoose(ed);const sc=cmdScan(ed),w=sc.wko;if(w&&w.closed){cursorAt(dropText(ed,sc,w.from,w.tok.s,w.to,w.z-sc.starts[w.to]));cmdDone(ed)}else success()}
+  const ed=$('#nt');let note=null;
+  if(ed&&ed.isConnected&&ed.dataset.id===id){wrapLoose(ed);const sc=cmdScan(ed),w=sc.wko;if(w&&w.closed){const was=noteSnap(ed),text=w.text;cursorAt(dropText(ed,sc,w.from,w.tok.s,w.to,w.z-sc.starts[w.to]));cmdDone(ed);note={t:'note',id,before:was,after:noteNorm(bodyOf(ed)),text}}else success()}
   else success();
   toast(`Added ${res.days} day${res.days===1?'':'s'} to the workbook`+(res.replaced&&res.replaced.length?` (replaced ${res.replaced.length} existing)`:''));
   await load();
+  undoPush(`Uploaded ${res.days} workout day${res.days===1?'':'s'}`,[{t:'book',backup:res.backup,sig:dataSig},...(note?[note]:[])]);
  }finally{CMD.busy=false}
 }
 function wkoCard(plan,warns){
@@ -464,7 +534,7 @@ async function wkoBackups(msg){
   if(e.target.closest('[data-w]')){c.remove();return}
   const b=e.target.closest('[data-b]');if(!b)return;
   b.disabled=true;
-  try{await API('/api/restore',{name:b.dataset.b});await load();c.remove();wkoBackups('Workbook restored. The version it replaced is saved in backups.')}
+  try{const r=await API('/api/restore',{name:b.dataset.b});await load();undoPush('Restored a workbook backup',[{t:'book',backup:r.backup,sig:dataSig}]);c.remove();wkoBackups('Workbook restored. The version it replaced is saved in backups.')}
   catch(err){$('#wkoErr').innerHTML=`<div class="note bad">${esc(err.message)}</div>`;b.disabled=false}
  };
 }
@@ -489,21 +559,28 @@ const CM={el:null,items:[],sel:0,typed:null,len:0};
 // where the cursor is, if it sits right after a ` (and the letters typed after it) at the start of a line or after a space, outside the `wko-upload data
 function cmCtx(ed){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed||!ed.contains(s.anchorNode)||s.anchorNode.nodeType!==3)return null;
- const m=new RegExp('(^|[\\s\\u200b])'+ccRx()+'([a-z-]*)$','i').exec(s.anchorNode.data.slice(0,s.anchorOffset));if(!m)return null;
- const sc=cmdScan(ed);
- if(sc.wko&&sc.car){const abs=sc.starts[sc.car.k]+sc.car.off,at=abs-m[2].length-1;if(at>sc.wko.a&&abs<=sc.wko.z)return null}
- return{typed:m[2].toLowerCase(),len:m[2].length+1,cell:s.anchorNode.parentElement.closest('td')};
+ const text=s.anchorNode.data.slice(0,s.anchorOffset),cc=cmdChar();
+ const arg=new RegExp('(^|[\\s\\u200b])(?:'+ccRx()+'|#)flag[\\s\\u00a0]+(["\\u201c\\u201d]?(?:work )?[a-z/]*)$','i').exec(text);
+ const m=arg||new RegExp('(^|[\\s\\u200b])('+ccRx()+'|#)([a-z0-9-]*)$','i').exec(text);
+ if(!m||(!arg&&m[2]!==cc&&!m[3]))return null;
+ const len=arg?m[2].length:m[3].length+1,sc=cmdScan(ed);
+ if(sc.wko&&sc.car){const abs=sc.starts[sc.car.k]+sc.car.off,at=abs-len;if(at>sc.wko.a&&abs<=sc.wko.z)return null}
+ const cell=s.anchorNode.parentElement.closest('td');
+ return arg?{arg:true,typed:m[2].replace(/["\u201c\u201d\s]/g,'').toLowerCase(),len,cell}:{prefix:m[2],typed:m[3].toLowerCase(),len,cell};
 }
 function cmHide(){if(CM.el)CM.el.hidden=true;CM.typed=null}
 function cmUpdate(ed){
- const c=ed&&ed.isConnected&&document.activeElement===ed?cmCtx(ed):null,items=c?CMD_DEFS.filter(d=>d.n.startsWith(c.typed)&&(!c.cell||cellCmds(c.cell).includes(d.n))):[];
+ const c=ed&&ed.isConnected&&document.activeElement===ed?cmCtx(ed):null;
+ const items=!c?[]:c.arg?FLAG_ARGS.filter(a=>{const names=[a.n.toLowerCase(),...a.also];return!names.includes(c.typed)&&names.some(x=>x.startsWith(c.typed))}).map(a=>({...a,arg:true}))
+  :CMD_DEFS.filter(d=>d.n.startsWith(c.typed)&&(c.prefix===cmdChar()||d.hash)&&(!c.cell||cellCmds(c.cell).includes(d.n)));
  if(!items.length){cmHide();return}
- if(c.typed!==CM.typed)CM.sel=0;
- CM.items=items;CM.typed=c.typed;CM.len=c.len;CM.sel=Math.min(CM.sel,items.length-1);
+ const typed=(c.arg?'arg ':c.prefix)+c.typed,last=items.some(d=>d.n==='undo')?undoList().at(-1):null;
+ if(typed!==CM.typed)CM.sel=0;
+ CM.items=items;CM.typed=typed;CM.len=c.len;CM.prefix=c.prefix;CM.sel=Math.min(CM.sel,items.length-1);
  if(!CM.el){CM.el=make('div','ncm');CM.el.setAttribute('role','listbox');CM.el.setAttribute('aria-label','Commands');
   CM.el.addEventListener('mousedown',e=>{e.preventDefault();const b=e.target.closest('[data-i]');if(b)cmPick(+b.dataset.i)});
   CM.el.addEventListener('mousemove',e=>{const b=e.target.closest('[data-i]');if(b&&+b.dataset.i!==CM.sel){CM.sel=+b.dataset.i;cmMark()}})}
- CM.el.innerHTML=items.map((d,i)=>`<button type="button" role="option" tabindex="-1" data-i="${i}" aria-selected="${i===CM.sel}" class="${i===CM.sel?'on':''}"><b>${esc(cmdChar())}${d.n}</b><span>${esc(d.d)}</span></button>`).join('');
+ CM.el.innerHTML=items.map((d,i)=>`<button type="button" role="option" tabindex="-1" data-i="${i}" aria-selected="${i===CM.sel}" class="${i===CM.sel?'on':''}"><b>${d.arg?'':esc(c.prefix)}${d.n}</b><span>${esc(d.n==='undo'?last?'Undo: '+last.label:'Nothing to undo yet':d.d)}</span></button>`).join('');
  CM.el.hidden=false;
  // under the cursor (above it when there is no room below)
  const s=getSelection(),r=s.getRangeAt(0).cloneRange();r.collapse(true);
@@ -526,7 +603,8 @@ function cmPick(i){
  const s=getSelection(),a=s.anchorNode,o=s.anchorOffset;
  if(!a||a.nodeType!==3||o<n)return;
  const r=document.createRange();r.setStart(a,o-n);r.setEnd(a,o);s.removeAllRanges();s.addRange(r);
- document.execCommand('insertText',false,cmdChar()+(d.fill||d.n));
+ document.execCommand('insertText',false,d.arg?`"${d.n}" "`:CM.prefix+(d.fill||d.n));
+ if(d.arg){saveNote();cmdPaint(ed);wkoSoon();return}
  if(d.fill){for(let k=0;k<d.back;k++)getSelection().modify('move','backward','character');saveNote();cmdPaint(ed);wkoSoon();return}
  saveNote();cmdPaint(ed);
  cmdEnter(ed); // a command with nothing to fill in: run it
@@ -645,7 +723,7 @@ function codePaint(ed){
 // X is HH:MM, HH:MM:SS (a time of day, the next time the clock shows it) or DDth HH:MM (that day of the month, this month or the next). Tried in that order, all 24-hour.
 // The timer is kept in the note as <span data-t="the moment, in ms">label</span>; the countdown is drawn from data-c by CSS and is never saved. It is highlighted blue while it runs, and turns green and reads Complete at 0.
 function parseTimer(x){
- x=String(x).trim();
+ let sec=false,date=false;x=String(x).trim().replace(/\s*-seccount$/i,()=>{sec=true;return''});
  const now=new Date(),p=v=>String(v).padStart(2,'0'),day=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
  let m=/^(\d{1,2}):(\d{2})$/.exec(x)||/^(\d{1,2}):(\d{2}):(\d{2})$/.exec(x),at=null,label='';
  if(m){
@@ -656,15 +734,19 @@ function parseTimer(x){
   const D=+m[1],H=+m[2],M=+m[3];if(D<1||D>31||H>23||M>59)return null;
   for(let k=0;k<14&&!at;k++){const d=new Date(now.getFullYear(),now.getMonth()+k,D,H,M);if(d.getDate()===D&&d>now)at=d}
   if(!at)return null;label=day(at)+' '+p(H)+':'+p(M)}
+ else if(m=/^(\d{1,2})\/(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?$/.exec(x)){
+  const Mo=+m[1]-1,D=+m[2],H=+(m[3]||0),M=+(m[4]||0);if(H>23||M>59)return null;
+  for(let k=0;k<9&&!at;k++){const d=new Date(now.getFullYear()+k,Mo,D,H,M);if(d.getMonth()===Mo&&d.getDate()===D&&d>now)at=d}
+  if(!at)return null;date=true;label=day(at)+(m[3]?' '+p(H)+':'+p(M):'')}
  else return null;
- return{at:at.getTime(),label:'\u23f1\ufe0e '+label};
+ return{at:at.getTime(),label:'\u23f1\ufe0e '+label,mode:sec?'s':date?'d':''};
 }
-const tmFmt=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),p=v=>String(v).padStart(2,'0');return(d?d+'d ':'')+p(Math.floor(s%86400/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60)};
+const tmFmt=(ms,mode)=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),p=v=>String(v).padStart(2,'0');if(mode)return p(d)+'d '+p(Math.floor(s%86400/3600))+'h'+(mode==='s'?' '+p(Math.floor(s%3600/60))+'m '+p(s%60)+'s':'');return(d?d+'d ':'')+p(Math.floor(s%86400/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60)};
 function timersTick(){
  for(const el of document.querySelectorAll('#nt [data-t]')){
   const left=+el.getAttribute('data-t')-Date.now();
   if(left<=0){if(!el.hasAttribute('data-d'))el.setAttribute('data-d','1');if(el.getAttribute('data-c')!=='Complete')el.setAttribute('data-c','Complete')}
-  else{const c=tmFmt(left);if(el.getAttribute('data-c')!==c)el.setAttribute('data-c',c);if(el.hasAttribute('data-d'))el.removeAttribute('data-d')}}
+  else{const c=tmFmt(left,el.getAttribute('data-m'));if(el.getAttribute('data-c')!==c)el.setAttribute('data-c',c);if(el.hasAttribute('data-d'))el.removeAttribute('data-d')}}
 }
 setInterval(()=>{if(document.body.dataset.app==='notes')timersTick()},1000);
 function cmdTimer(ed,t0){
@@ -672,9 +754,10 @@ function cmdTimer(ed,t0){
  const tm=parseTimer(t.arg);if(!tm)return;
  const b=sc.real[t.k],A=domPos(b,t.s),Z=domPos(b,t.e),r=document.createRange();
  r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);r.deleteContents();
- const sp=document.createElement('span');sp.setAttribute('data-t',tm.at);sp.setAttribute('contenteditable','false');sp.textContent=tm.label;
+ const was=noteSnap(ed);
+ const sp=document.createElement('span');sp.setAttribute('data-t',tm.at);if(tm.mode)sp.setAttribute('data-m',tm.mode);sp.setAttribute('contenteditable','false');sp.textContent=tm.label;
  const gap=document.createTextNode(' ');r.insertNode(gap);r.insertNode(sp);
- putCaret(gap,1);cmdDone(ed,true);timersTick();
+ putCaret(gap,1);cmdDone(ed,true);noteDid('Added a timer',was,ed);timersTick();
 }
 
 // ----- tables (`table): Notion-style. Hover a table to add a column or row (the + bars on the right and below, the corner adds both),
@@ -724,7 +807,7 @@ function tblTabKey(e){
  if(!td||!$('#nt').contains(td))return false;
  e.preventDefault();
  const t=td.closest('table'),cells=[...t.querySelectorAll('td')],i=cells.indexOf(td);
- if(td.closest('[data-cols]')){const d=cells[1-i].lastElementChild;putCaret(d,d.textContent?d.childNodes.length:0);return true}
+ if(isCol(td)){const d=ownCells(boxOf(td))[1-ownCells(boxOf(td)).indexOf(td)].lastElementChild;putCaret(d,d.textContent?d.childNodes.length:0);return true}
  let to=cells[i+(e.shiftKey?-1:1)];
  if(!to&&!e.shiftKey){to=tblAddRow(t,t.rows.length).cells[0];saveNote()}
  if(to)tblCaret(to,true);
@@ -853,16 +936,27 @@ function foldSync(ed){
   b.toggleAttribute('data-fh',f==='c'&&b.getAttribute('data-f')==='i');
  }
 }
+function cmdHead(ed,t0){
+ wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name===t0.name&&x.abs===t0.abs);if(!t)return;
+ const b=sc.real[t.k],blk=b.nodes[0],A=domPos(b,t.s),Z=domPos(b,t.e),r=document.createRange();
+ r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);r.deleteContents();
+ const was=noteSnap(ed),h=document.createElement(t.name),fo=blk.getAttribute('data-f');if(fo)h.setAttribute('data-f',fo);
+ h.append(...blk.childNodes);
+ const first=document.createTreeWalker(h,NodeFilter.SHOW_TEXT).nextNode();if(first)first.data=first.data.replace(/^[\s\u00a0]+/,'');
+ if(noText(h))h.innerHTML='<br>';
+ blk.replaceWith(h);putCaret(h,h.textContent?h.childNodes.length:0);cmdDone(ed,true);noteDid('Made a heading',was,ed);
+}
 function cmdLine(ed,t0){
  wrapLoose(ed);const sc=cmdScan(ed),t=sc.toks.find(x=>x.name===t0.name&&x.abs===t0.abs);if(!t)return;
  const b=sc.real[t.k],blk=b.nodes[0],A=domPos(b,t.s),Z=domPos(b,t.e),r=document.createRange();
  r.setStart(A[0],A[1]);r.setEnd(Z[0],Z[1]);r.deleteContents();
+ const was=noteSnap(ed);
  const first=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT).nextNode();if(first)first.data=first.data.replace(/^[\s\u00a0]+/,'');
- if(t.name==='fold'){if(!blk.hasAttribute('data-f')){for(const a of['data-l','data-n','data-c'])blk.removeAttribute(a);blk.setAttribute('data-f','o')}}
+ if(t.name==='fold'){if(!blk.hasAttribute('data-f')){for(const a of['data-l','data-n','data-c','data-i'])blk.removeAttribute(a);blk.setAttribute('data-f','o')}}
  else if(!isHead(blk)){blk.setAttribute('data-l',t.name==='bibox'?'bi':'tri');blk.removeAttribute('data-n');blk.removeAttribute('data-c')}
  blk.normalize();
  if(noText(blk)){blk.innerHTML='<br>';putCaret(blk,0)}else{r.selectNodeContents(blk);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)}
- cmdDone(ed,true);
+ cmdDone(ed,true);noteDid(t.name==='fold'?'Made a collapsible section':'Made a checklist line',was,ed);
 }
 function foldKey(e,ed){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return false;
@@ -890,7 +984,7 @@ function foldKey(e,ed){
 function titleInline(ed,on){
  const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return false;
  const r=s.getRangeAt(0),el=n=>n.nodeType===1?n:n.parentElement,host=n=>el(n).closest('span[data-h]'),mk=()=>{const x=document.createElement('span');x.setAttribute('data-h','');return x};
- if(el(r.startContainer).closest('h1'))return false;
+ if(el(r.startContainer).closest('h1,h2,h3'))return false;
  if(r.collapsed){
   const cur=host(r.startContainer);
   if(cur){const t=document.createTextNode('\u200b');cur.after(t);putCaret(t,1)}
@@ -915,12 +1009,14 @@ function fcHide(){clearTimeout(fcOut);fcOut=0;fcHead=null;FC.hidden=true}
 $('#notes').addEventListener('mousedown',e=>{if(gutter(e))e.preventDefault()});
 $('#notes').addEventListener('click',e=>{
  const b=gutter(e);if(!b)return;const ed=$('#nt'),set=(x,v)=>v?x.setAttribute('data-c',v):x.removeAttribute('data-c');
+ const was=isHead(b)?null:noteSnap(ed);
  if(isHead(b)){b.setAttribute('data-f',b.getAttribute('data-f')==='o'?'c':'o');fcHide()}
  else if(e.shiftKey&&boxLast&&boxLast.parentNode===ed){
   const all=[...ed.children],i=all.indexOf(boxLast),j=all.indexOf(b),v=+boxLast.getAttribute('data-c')||0;
   for(const x of all.slice(Math.min(i,j),Math.max(i,j)+1))if(isBox(x))set(x,x.getAttribute('data-l')==='bi'&&v===1?0:v)}
  else{const v=+b.getAttribute('data-c')||0;set(b,b.getAttribute('data-l')==='bi'?(v?0:2):(v+1)%3);boxLast=b}
  saveNote();cmdPaint(ed);
+ if(was)noteDid('Ticked a box',was,ed);
 });
 document.addEventListener('mousemove',e=>{
  if(e.target===FC){clearTimeout(fcOut);fcOut=0;return}
@@ -957,3 +1053,15 @@ new MutationObserver(noteLayout).observe($('#notes'),{childList:true});
 new MutationObserver(noteLayout).observe(document.body,{attributes:true,attributeFilter:['data-app']});
 if(window.visualViewport){visualViewport.addEventListener('resize',noteFit);visualViewport.addEventListener('scroll',noteFit)}
 $('#notes').addEventListener('focusout',e=>{if(e.target.id==='nt')setTimeout(()=>{if(!document.activeElement?.closest('#nt')){scrollTo(0,0);noteFit()}},80)});
+const recentN=()=>liveN().sort((a,b)=>(NS[b.id]||b.u)-(NS[a.id]||a.u)).slice(0,9);
+function altNums(on){const l=on?recentN():[];$$('#notes .nr').forEach(el=>{const i=l.findIndex(n=>n.id===el.dataset.id);if(i<0)el.removeAttribute('data-k');else el.dataset.k=i+1})}
+addEventListener('keydown',e=>{
+ if(document.body.dataset.app!=='notes'||nid||document.querySelector('dialog[open]'))return;
+ if(e.key==='Alt'){altNums(true);return}
+ const m=e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&/^(?:Digit|Numpad)([1-9])$/.exec(e.code),n=m&&recentN()[m[1]-1];
+ if(!n)return;
+ e.preventDefault();e.stopPropagation();
+ noteAct('open',$$('#notes .nr').find(el=>el.dataset.id===n.id)?.getBoundingClientRect(),n.id);
+},true);
+addEventListener('keyup',e=>{if(e.key==='Alt')altNums(false)},true);
+addEventListener('blur',()=>altNums(false));
